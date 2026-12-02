@@ -6,9 +6,6 @@
 brew install jira-cli
 
 jira init
-
-rm -rf ~/.agents/skills/jira-cli
-cp -rf ./skills/jira-cli ~/.agents/skills/
 ```
 
 ## [cli/cli](https://github.com/cli/cli)
