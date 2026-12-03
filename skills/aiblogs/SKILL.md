@@ -6,7 +6,6 @@ description: Summarize last week's AI articles and summarize AI/agent takeaways
 Read the articles published in the last 7 days on
 
 - https://blog.exe.dev/ (RSS feed https://blog.exe.dev/rss.xml)
-- https://ampcode.com/chronicle (RSS feed https://ampcode.com/news.rss)
 - https://earendil.com/posts/
 
 Before reading anything, check `~/.cache/aiblogs/seen.json` (create the directory and file with `{}` if missing). It is
