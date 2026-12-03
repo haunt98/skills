@@ -7,15 +7,11 @@ Read the commits published in the last 7 days on the default branch of
 
 - github.com/IBM/sarama
 - github.com/gin-gonic/gin
+- github.com/go-gorm/gorm
 - github.com/go-sql-driver/mysql
-- github.com/klauspost/compress
 - github.com/minio/minio-go
-- github.com/minio/minlz
 - github.com/redis/go-redis
 - github.com/uber-go/zap
-- github.com/grpc/grpc-go
-- github.com/protocolbuffers/protobuf-go
-- github.com/go-gorm/gorm
 
 Before fetching, run `gh auth status` to confirm authentication; unauthenticated `gh api` is limited to 60 requests per
 hour. Process the repos one at a time — do not run requests in parallel. If authentication is missing or the rate limit
