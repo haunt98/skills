@@ -61,8 +61,11 @@ cp -rf ./skills/pptx ~/.agents/skills/anthropics/
 # Clone the repository
 rm -rf ~/.agents/skills/trailofbits
 mkdir -p ~/.agents/skills/trailofbits
+cp -rf ./plugins/audit-context-building ~/.agents/skills/trailofbits/
+cp -rf ./plugins/fp-check ~/.agents/skills/trailofbits/
 cp -rf ./plugins/insecure-defaults ~/.agents/skills/trailofbits/
 cp -rf ./plugins/sharp-edges ~/.agents/skills/trailofbits/
 cp -rf ./plugins/static-analysis ~/.agents/skills/trailofbits/
 cp -rf ./plugins/supply-chain-risk-auditor ~/.agents/skills/trailofbits/
+cp -rf ./plugins/trailmark ~/.agents/skills/trailofbits/
 ```
