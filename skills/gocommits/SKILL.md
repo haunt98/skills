@@ -5,6 +5,8 @@ description: Summarize latest bug fix, performance, and security commits from Go
 
 Read the commits published in the last 7 days on the default branch of
 
+- github.com/golang/go
+
 - github.com/IBM/sarama
 - github.com/gin-gonic/gin
 - github.com/go-gorm/gorm
