@@ -1,5 +1,5 @@
 import {
-  canUseWASM, CodeView, createCSSVariablesTheme, parsePatchFiles,
+  CodeView, createCSSVariablesTheme, parsePatchFiles,
   registerCustomTheme,
 } from '@pierre/diffs';
 import { getThemeState } from './theme.mjs';
@@ -96,7 +96,7 @@ export function initCodeView(root, display = {}) {
     disableLineNumbers: display.disableLineNumbers ?? false,
     disableBackground: display.disableBackground ?? false,
     diffIndicators: display.diffIndicators ?? 'bars',
-    preferredHighlighter: canUseWASM() ? 'highlights' : 'shiki-js',
+    preferredHighlighter: 'highlights',
     stickyHeaders: true,
     layout: { paddingTop: 0, paddingBottom: 0, gap: 1 },
     lineHoverHighlight: 'both',

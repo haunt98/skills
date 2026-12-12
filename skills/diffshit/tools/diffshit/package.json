@@ -4,7 +4,7 @@
   "private": true,
   "description": "A local git diff viewer inspired by diffshub.com",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=iife --target=es2022 --outfile=public/app.js --minify --log-level=warning",
+    "build": "node scripts/build.mjs",
     "start": "npm run build && node server.js",
     "dev": "npm run build && node server.js",
     "test": "node --no-experimental-webstorage test/highlight.test.mjs && node --no-experimental-webstorage test/smoke.test.mjs && node --no-experimental-webstorage test/home.test.mjs"
