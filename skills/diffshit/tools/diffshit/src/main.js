@@ -4,9 +4,9 @@ import {
 } from './theme.mjs';
 import {
   prepareDiff, setCodeViewDiff, setCodeViewStyle, setCodeViewCollapsed,
-  setCodeViewDisplay, syncCodeViewTheme,
+  setCodeViewDisplay, setCodeViewFont, syncCodeViewTheme,
 } from './codeview.mjs';
-import { setFileTreeFiles, setFileTreeSearch } from './filetree.mjs';
+import { setFileTreeFiles, setFileTreeFont, setFileTreeSearch } from './filetree.mjs';
 import { icon, hydrateIcons } from './icons.mjs';
 
 const page = document.querySelector('script[data-page]')?.dataset.page;
@@ -544,10 +544,19 @@ function initViewerChrome() {
 
   function applyFont() {
     const size = Number(fontSizeSelect.value);
+    const family = fontFamilySelect.value;
     const root = document.documentElement;
-    root.style.setProperty('--diffshit-font-family', fontFamilySelect.value);
+    root.style.setProperty('--diffshit-font-family', family);
     root.style.setProperty('--diffshit-font-size', `${size}px`);
     root.style.setProperty('--diffshit-code-font-size', `${size - 1}px`);
+    root.style.setProperty('--diffs-font-family', family);
+    root.style.setProperty('--diffs-header-font-family', family);
+    root.style.setProperty('--diffs-font-size', `${size}px`);
+    root.style.setProperty('--diffs-line-height', `${size + 6}px`);
+    root.style.setProperty('--trees-font-family-override', family);
+    root.style.setProperty('--trees-font-size-override', `${size}px`);
+    setCodeViewFont(family, size);
+    setFileTreeFont(family, size);
   }
 
   function populateFontFamilies(families) {

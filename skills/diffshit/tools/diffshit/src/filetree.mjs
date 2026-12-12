@@ -107,4 +107,14 @@ export function setFileTreeSearch(value) {
   tree.setSearch(value.trim() === '' ? null : value);
 }
 
+export function setFileTreeFont(family, size) {
+  if (mount == null) return;
+  mount.style.setProperty('--trees-font-family-override', family);
+  mount.style.setProperty('--trees-font-size-override', `${size}px`);
+  const host = mount.querySelector('file-tree-container');
+  if (host == null) return;
+  host.style.setProperty('--trees-font-family', family);
+  host.style.setProperty('--trees-font-size', `${size}px`);
+}
+
 onThemeApplied(applyThemeStyles);

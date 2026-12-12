@@ -137,10 +137,18 @@ fontSize.value = '16';
 fontSize.dispatchEvent(new window.Event('change'));
 assert.equal(document.documentElement.style.getPropertyValue('--diffshit-font-size'), '16px');
 assert.equal(document.documentElement.style.getPropertyValue('--diffshit-code-font-size'), '15px');
+assert.equal(document.documentElement.style.getPropertyValue('--diffs-font-size'), '16px');
+assert.equal(document.documentElement.style.getPropertyValue('--diffs-line-height'), '22px');
+assert.equal(document.documentElement.style.getPropertyValue('--trees-font-size-override'), '16px');
+assert.equal(document.getElementById('diff-content').style.getPropertyValue('--diffs-font-size'), '16px');
+assert.equal(document.getElementById('file-tree').style.getPropertyValue('--trees-font-size-override'), '16px');
 const installed = [...fontFamily.options].find((option) => option.textContent === 'JetBrains Mono');
 fontFamily.value = installed.value;
 fontFamily.dispatchEvent(new window.Event('change'));
 assert.equal(document.documentElement.style.getPropertyValue('--diffshit-font-family'), installed.value);
+assert.equal(document.documentElement.style.getPropertyValue('--diffs-font-family'), installed.value);
+assert.equal(document.documentElement.style.getPropertyValue('--diffs-header-font-family'), installed.value);
+assert.equal(document.documentElement.style.getPropertyValue('--trees-font-family-override'), installed.value);
 
 const sidebar = document.getElementById('sidebar');
 const resizer = document.getElementById('sidebar-resizer');

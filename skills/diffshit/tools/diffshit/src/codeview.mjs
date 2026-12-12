@@ -149,6 +149,15 @@ export function setCodeViewDisplay(display) {
   viewer.setOptions({ ...viewer.options, ...display });
 }
 
+export function setCodeViewFont(family, size) {
+  const root = document.getElementById('diff-content');
+  if (root == null) return;
+  root.style.setProperty('--diffs-font-family', family);
+  root.style.setProperty('--diffs-header-font-family', family);
+  root.style.setProperty('--diffs-font-size', `${size}px`);
+  root.style.setProperty('--diffs-line-height', `${size + 6}px`);
+}
+
 export function setCodeViewStyle(split) {
   if (viewer == null) return;
   viewer.setOptions({ ...viewer.options, diffStyle: split ? 'split' : 'unified' });

@@ -695,7 +695,7 @@ body.resizing-tree .diff-pane { pointer-events: none; }
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  font-size: var(--diffshit-code-font-size, 13px);
+  font-size: var(--diffs-font-size, var(--diffshit-code-font-size, 13px));
   scrollbar-color: transparent transparent;
   scrollbar-width: thin;
 }
