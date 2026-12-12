@@ -777,12 +777,12 @@ body.resizing-tree .diff-pane { pointer-events: none; }
 .line-marker { flex: 0 0 16px; text-align: center; user-select: none; color: var(--text-faint); }
 .line-added .line-marker { color: var(--added-text); }
 .line-deleted .line-marker { color: var(--deleted-text); }
-.line-code { flex: 1 1 auto; padding: 0 10px 0 4px; overflow: hidden; }
+.line-code { flex: 1 1 auto; padding: 0 10px 0 4px; overflow: hidden; tab-size: 4; }
 .line-meta { color: var(--text-faint); font-style: italic; padding-left: 64px; }
 
 /* split view */
 .split-row { display: flex; }
-.split-side { flex: 1 1 50%; min-width: 0; display: flex; border-right: 1px solid var(--border); }
+.split-side { flex: 1 1 50%; min-width: 0; display: flex; border-right: 1px solid var(--border); white-space: pre; }
 .split-side:last-child { border-right: 0; }
 .split-side .line-no { flex-basis: 42px; }
 .split-side .line-code { overflow: hidden; }
