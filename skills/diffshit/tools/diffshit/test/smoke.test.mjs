@@ -42,10 +42,22 @@ window.fetch = async (url) => ({
     : {}),
 });
 
+const staleBootstrap = window.document.createElement('style');
+staleBootstrap.id = 'diffshub-theme-bootstrap-style';
+staleBootstrap.textContent = '.diffshub-theme-bootstrap { color: rgb(255, 255, 255); }';
+window.document.head.appendChild(staleBootstrap);
+
 window.eval(app);
 await new Promise((resolve) => setTimeout(resolve, 2500));
 
 const document = window.document;
+assert.equal(document.getElementById('diffshub-theme-bootstrap-style'), null);
+assert.ok(document.documentElement.classList.contains('light'));
+document.querySelector('#color-mode button[data-mode="dark"]').click();
+assert.ok(document.documentElement.classList.contains('dark'));
+assert.ok(!document.documentElement.classList.contains('light'));
+document.querySelector('#color-mode button[data-mode="light"]').click();
+
 const wordWrap = document.getElementById('opt-word-wrap');
 assert.equal(wordWrap.checked, true);
 assert.ok(document.body.classList.contains('word-wrap'));

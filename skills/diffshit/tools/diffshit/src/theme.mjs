@@ -298,8 +298,12 @@ export function applyTheme() {
 
   applyTokenVariables(light, dark, scheme);
 
-  document.documentElement.dataset.theme = theme.name;
-  document.documentElement.style.colorScheme = scheme;
+  const root = document.documentElement;
+  root.classList.remove('light', 'dark');
+  root.classList.add(scheme);
+  document.getElementById('diffshub-theme-bootstrap-style')?.remove();
+  root.dataset.theme = theme.name;
+  root.style.colorScheme = scheme;
   return true;
 }
 
