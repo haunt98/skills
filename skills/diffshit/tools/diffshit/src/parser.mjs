@@ -1,3 +1,8 @@
+function detachText(text) {
+  if (text.length <= 1000) return text;
+  return text.split('').join('');
+}
+
 export function fileLineCount(file) {
   let max = 0;
   for (const hunk of file.hunks) {
@@ -84,14 +89,14 @@ export function parsePatch(text) {
     if (hunk == null) continue;
 
     if (line.startsWith('\\ No newline at end of file')) {
-      hunk.lines.push({ type: 'meta', text: line.slice(1), oldNo: null, newNo: null });
+      hunk.lines.push({ type: 'meta', text: detachText(line.slice(1)), oldNo: null, newNo: null });
       continue;
     }
     const marker = line[0];
     if (marker === ' ' || marker === '+' || marker === '-') {
       const entry = {
         type: marker === '+' ? 'add' : marker === '-' ? 'del' : 'ctx',
-        text: line.slice(1),
+        text: detachText(line.slice(1)),
         oldNo: marker === '+' ? null : oldLine,
         newNo: marker === '-' ? null : newLine,
       };

@@ -19,6 +19,7 @@ const patch = [
   '+func ParseURL(s string) error { // note',
   '+\treturn nil',
   '+}',
+  `+${'x'.repeat(3000)}`,
   '',
 ].join('\n');
 
@@ -60,6 +61,11 @@ assert.ok(optionFile != null && !optionFile.classList.contains('filtered-out'));
 filter.value = 'zzz';
 filter.dispatchEvent(new window.Event('input'));
 assert.ok(optionFile.classList.contains('filtered-out'));
+
+const expand = document.querySelector('.line-expand');
+assert.ok(expand != null);
+expand.click();
+assert.equal(document.querySelector('.line-truncated').textContent, 'x'.repeat(3000));
 
 const themeEntries = document.getElementById('theme-entries');
 assert.equal(themeEntries.children.length, 2);

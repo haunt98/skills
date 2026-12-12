@@ -315,6 +315,9 @@ let query = { repo: '', range: '', mode: 'auto' };
 let highlighterWorker = null;
 let workerSequence = 0;
 const workerRequests = new Map();
+const MAX_LINE_CHARS = 2000;
+const truncatedLines = new Map();
+let truncatedId = 0;
 
 function getHighlighterWorker() {
   if (highlighterWorker != null) return highlighterWorker;
@@ -412,6 +415,13 @@ function initView() {
 
   initViewerChrome();
   document.getElementById('retry-button').addEventListener('click', loadDiff);
+  document.getElementById('diff-content').addEventListener('click', (event) => {
+    const button = event.target.closest('.line-expand');
+    if (button == null) return;
+    const full = truncatedLines.get(Number(button.dataset.expand));
+    if (full == null) return;
+    button.closest('.line-truncated').textContent = full;
+  });
   const filter = document.getElementById('tree-filter');
   filter.addEventListener('input', (event) => {
     applyTreeFilter(event.target.value);
@@ -836,6 +846,7 @@ async function loadDiff() {
   status.querySelector('#status-text').textContent = 'Fetching diff from git…';
   content.hidden = true;
   errorPanel.hidden = true;
+  truncatedLines.clear();
 
   try {
     const params = new URLSearchParams(query);
@@ -948,6 +959,14 @@ function renderFileBody(file) {
   return parts.join('');
 }
 
+function renderLine(line) {
+  const text = line.text ?? '';
+  if (text.length <= MAX_LINE_CHARS) return renderTokens(line.tokens, text);
+  const id = ++truncatedId;
+  truncatedLines.set(id, text);
+  return `<span class="line-truncated"><span>${escapeHtml(text.slice(0, MAX_LINE_CHARS))}</span><button type="button" class="line-expand" data-expand="${id}">… (${text.length.toLocaleString('en-US')} chars, click to expand)</button></span>`;
+}
+
 function sideHtml(line, side) {
   if (line == null) {
     return '<div class="split-side split-empty"><span class="line-no"></span><span class="line-marker"></span><span class="line-code"></span></div>';
@@ -958,7 +977,7 @@ function sideHtml(line, side) {
   const cls = line.type === 'del' ? 'line-deleted' : line.type === 'add' ? 'line-added' : '';
   const num = side === 'left' ? line.oldNo : line.newNo;
   const marker = line.type === 'del' ? '−' : line.type === 'add' ? '+' : ' ';
-  return `<div class="split-side ${cls}"><span class="line-no ${side}">${num ?? ''}</span><span class="line-marker">${marker}</span><span class="line-code">${renderTokens(line.tokens, line.text)}</span></div>`;
+  return `<div class="split-side ${cls}"><span class="line-no ${side}">${num ?? ''}</span><span class="line-marker">${marker}</span><span class="line-code">${renderLine(line)}</span></div>`;
 }
 
 function unifiedLineHtml(line) {
@@ -972,7 +991,7 @@ function unifiedLineHtml(line) {
     `<span class="line-no old">${line.oldNo ?? ''}</span>`,
     `<span class="line-no new">${line.newNo ?? ''}</span>`,
     `<span class="line-marker">${marker}</span>`,
-    `<span class="line-code">${renderTokens(line.tokens, line.text)}</span>`,
+    `<span class="line-code">${renderLine(line)}</span>`,
     `</div>`,
   ].join('');
 }

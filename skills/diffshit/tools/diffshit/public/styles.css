@@ -696,7 +696,7 @@ body.resizing-tree .diff-pane { pointer-events: none; }
 .diff-content { padding: 8px 12px 80px; font-size: var(--diffshit-code-font-size, 13px); }
 .diff-content[hidden] { display: none; }
 
-.file-card { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; background: var(--bg); }
+.file-card { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; background: var(--bg); content-visibility: auto; contain-intrinsic-size: auto 400px; }
 .file-head {
   display: flex;
   align-items: center;
@@ -760,6 +760,8 @@ body.resizing-tree .diff-pane { pointer-events: none; }
   white-space: pre;
   font-size: var(--diffshit-code-font-size, 13px);
   line-height: calc(var(--diffshit-code-font-size, 13px) + 7px);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 20px;
 }
 .code-row.line-added, .split-side.line-added { background: var(--added-line); }
 .code-row.line-deleted, .split-side.line-deleted { background: var(--deleted-line); }
@@ -778,10 +780,11 @@ body.resizing-tree .diff-pane { pointer-events: none; }
 .line-added .line-marker { color: var(--added-text); }
 .line-deleted .line-marker { color: var(--deleted-text); }
 .line-code { flex: 1 1 auto; padding: 0 10px 0 4px; overflow: hidden; tab-size: 4; }
+.line-expand { background: none; border: 0; padding: 0 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .line-meta { color: var(--text-faint); font-style: italic; padding-left: 64px; }
 
 /* split view */
-.split-row { display: flex; }
+.split-row { display: flex; content-visibility: auto; contain-intrinsic-size: auto 20px; }
 .split-side { flex: 1 1 50%; min-width: 0; display: flex; border-right: 1px solid var(--border); white-space: pre; }
 .split-side:last-child { border-right: 0; }
 .split-side .line-no { flex-basis: 42px; }
