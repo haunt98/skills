@@ -1,0 +1,16 @@
+export const THEMES = [
+  ["pierre-light", "light", "Pierre Light", "pierre", () => import("@pierre/theme/pierre-light")],
+  ["pierre-light-soft", "light", "Pierre Light Soft", "pierre", () => import("@pierre/theme/pierre-light-soft")],
+  ["pierre-light-vibrant", "light", "Pierre Light Vibrant", "pierre", () => import("@pierre/theme/pierre-light-vibrant")],
+  ["pierre-light-protanopia-deuteranopia", "light", "Pierre Light Protanopia & Deuteranopia", "pierre", () => import("@pierre/theme/pierre-light-protanopia-deuteranopia")],
+  ["pierre-light-tritanopia", "light", "Pierre Light Tritanopia", "pierre", () => import("@pierre/theme/pierre-light-tritanopia")],
+  ["pierre-dark", "dark", "Pierre Dark", "pierre", () => import("@pierre/theme/pierre-dark")],
+  ["pierre-dark-soft", "dark", "Pierre Dark Soft", "pierre", () => import("@pierre/theme/pierre-dark-soft")],
+  ["pierre-dark-vibrant", "dark", "Pierre Dark Vibrant", "pierre", () => import("@pierre/theme/pierre-dark-vibrant")],
+  ["pierre-dark-protanopia-deuteranopia", "dark", "Pierre Dark Protanopia & Deuteranopia", "pierre", () => import("@pierre/theme/pierre-dark-protanopia-deuteranopia")],
+  ["pierre-dark-tritanopia", "dark", "Pierre Dark Tritanopia", "pierre", () => import("@pierre/theme/pierre-dark-tritanopia")],
+  ["catppuccin-latte", "light", "catppuccin-latte", "shiki", () => import("@shikijs/themes/catppuccin-latte")],
+  ["catppuccin-frappe", "dark", "catppuccin-frappe", "shiki", () => import("@shikijs/themes/catppuccin-frappe")],
+  ["catppuccin-macchiato", "dark", "catppuccin-macchiato", "shiki", () => import("@shikijs/themes/catppuccin-macchiato")],
+  ["catppuccin-mocha", "dark", "catppuccin-mocha", "shiki", () => import("@shikijs/themes/catppuccin-mocha")],
+];

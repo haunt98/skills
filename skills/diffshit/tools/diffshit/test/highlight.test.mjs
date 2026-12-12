@@ -5,9 +5,12 @@ import { listThemes, deriveChromeTokens, themeTokenStyle } from '../src/theme.mj
 assert.equal(escapeHtml('<div>&</div>'), '&lt;div&gt;&amp;&lt;/div&gt;');
 
 const themes = listThemes();
-assert.equal(themes.length, 75);
+assert.equal(themes.length, 14);
 assert.ok(themes.some((theme) => theme.name === 'pierre-light-soft' && theme.colorScheme === 'light'));
 assert.ok(themes.some((theme) => theme.name === 'pierre-dark-soft' && theme.colorScheme === 'dark'));
+assert.ok(themes.some((theme) => theme.name === 'catppuccin-latte' && theme.colorScheme === 'light'));
+assert.ok(themes.some((theme) => theme.name === 'catppuccin-mocha' && theme.colorScheme === 'dark'));
+assert.ok(!themes.some((theme) => theme.name === 'github-light'));
 
 const lightThemes = themes.filter((theme) => theme.colorScheme === 'light');
 assert.deepEqual(lightThemes.slice(0, 5).map((theme) => theme.name), [

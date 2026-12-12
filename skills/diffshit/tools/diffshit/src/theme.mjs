@@ -1,8 +1,9 @@
-import { createThemeController } from '@pierre/theming';
+import { createThemeCollection, createThemeController } from '@pierre/theming';
 import { colorUtils, normalizeThemeColors } from '@pierre/theming/color';
-import { themes as themeCatalog } from '@pierre/theming/themes';
 import { themes as zedThemes, toCSS } from '@pierre/highlights/themes';
+import { normalizeTheme } from 'shiki/core';
 import { TOKEN_PREFIX } from './highlight.mjs';
+import { THEMES } from './themes.generated.mjs';
 
 const MODE_KEY = 'theme';
 const LIGHT_KEY = 'diffshub-light-theme';
@@ -11,7 +12,15 @@ const BOOTSTRAP_KEY = 'diffshub-theme-bootstrap';
 const STYLE_ID = 'diffshit-token-vars';
 
 const catalog = {
-  ...themeCatalog,
+  ...createThemeCollection({
+    themes: THEMES.map(([name, colorScheme, displayName, collection, load]) => ({
+      name,
+      colorScheme,
+      displayName,
+      collection,
+      load: async () => normalizeTheme((await load()).default),
+    })),
+  }),
   defaultLightThemeName: 'pierre-light-soft',
   defaultDarkThemeName: 'pierre-dark-soft',
 };
@@ -47,8 +56,8 @@ const controller = createThemeController({
       if (mode == null && light == null && dark == null) return null;
       return {
         mode: mode === 'light' || mode === 'dark' || mode === 'system' ? mode : 'system',
-        lightThemeName: light ?? catalog.defaultLightThemeName,
-        darkThemeName: dark ?? catalog.defaultDarkThemeName,
+        lightThemeName: light != null && catalog.hasTheme(light) ? light : catalog.defaultLightThemeName,
+        darkThemeName: dark != null && catalog.hasTheme(dark) ? dark : catalog.defaultDarkThemeName,
       };
     },
     save(selection) {
