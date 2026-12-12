@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Viewing diff — DiffShit</title>
+    <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)" />
+    <script id="docs-theme-bootstrap">
+      (function () {
+        try {
+          var read = function (key) { try { return localStorage.getItem(key); } catch { return null; } };
+          var mode = read('theme');
+          var scheme = mode === 'light' || mode === 'dark'
+            ? mode
+            : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          var name = read(scheme === 'dark' ? 'diffshub-dark-theme' : 'diffshub-light-theme');
+          var cache = read('diffshub-theme-bootstrap');
+          if (cache != null) {
+            var parsed = JSON.parse(cache);
+            var entry = parsed.version === 2 ? parsed[scheme] : null;
+            if (entry != null && entry.themeName === name && entry.style != null && typeof entry.style === 'object') {
+              var style = document.createElement('style');
+              style.id = 'diffshub-theme-bootstrap-style';
+              document.head.appendChild(style);
+              var index = style.sheet.insertRule('.diffshub-theme-bootstrap {}', 0);
+              var rule = style.sheet.cssRules[index];
+              Object.keys(entry.style).forEach(function (key) {
+                if (typeof entry.style[key] === 'string') {
+                  rule.style.setProperty(key === 'backgroundColor' ? 'background-color' : key, entry.style[key]);
+                }
+              });
+            }
+          }
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(scheme);
+          root.style.colorScheme = scheme;
+          root.dataset.theme = name || (scheme === 'dark' ? 'pierre-dark-soft' : 'pierre-light-soft');
+        } catch (error) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer data-page="view"></script>
+  </head>
+  <body class="view-body diffshub-theme-bootstrap">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="header-left">
+          <a href="/" class="back-link" aria-label="Back to home" title="Back to home">←</a>
+          <div class="title-block">
+            <span id="title-primary" class="title-primary">Loading…</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <button id="tree-toggle" type="button" class="icon-button sidebar-toggle" aria-label="Collapse file tree" title="Collapse file tree">
+            <span class="icon-slot" data-icon="panelLeftClose"></span>
+          </button>
+          <button id="view-mode" type="button" class="icon-button" aria-label="Switch to unified view" title="Switch to unified view"></button>
+          <button id="collapse-all" type="button" class="icon-button" aria-label="Collapse all files" title="Collapse all files">
+            <span class="icon-slot" data-icon="chevronsUpDown"></span>
+          </button>
+          <button id="theme-button" type="button" class="icon-button" aria-label="Theme settings" title="Theme settings" aria-expanded="false">
+            <span class="icon-slot" data-icon="contrast"></span>
+          </button>
+          <button id="settings-button" type="button" class="icon-button" aria-label="Display settings" title="Display settings" aria-expanded="false">
+            <span class="icon-slot" data-icon="settings2"></span>
+          </button>
+          <div id="theme-popover" class="popover theme-popover" hidden>
+            <div id="theme-main">
+              <div class="segmented" id="color-mode">
+                <button type="button" data-mode="system" title="Auto">
+                  <span class="icon-slot" data-icon="contrast"></span>
+                  <span>Auto</span>
+                </button>
+                <button type="button" data-mode="light" title="Light">
+                  <span class="icon-slot" data-icon="sun"></span>
+                  <span>Light</span>
+                </button>
+                <button type="button" data-mode="dark" title="Dark">
+                  <span class="icon-slot" data-icon="moonStar"></span>
+                  <span>Dark</span>
+                </button>
+              </div>
+              <div id="theme-entries" class="theme-entries"></div>
+              <div class="theme-font">
+                <div class="combo-group">Font</div>
+                <label class="setting-row">
+                  <span>Family</span>
+                  <select id="font-family" class="font-select"></select>
+                </label>
+                <label class="setting-row">
+                  <span>Size</span>
+                  <select id="font-size" class="font-select"></select>
+                </label>
+              </div>
+            </div>
+            <div id="theme-detail" class="theme-detail" hidden>
+              <div class="theme-detail-header">
+                <button id="theme-back" type="button" class="theme-back" aria-label="Back to theme modes" title="Back">
+                  <span class="icon-slot" data-icon="chevronLeft"></span>
+                </button>
+                <span id="theme-detail-icon" class="theme-detail-icon icon-slot"></span>
+                <span id="theme-detail-title"></span>
+              </div>
+              <div id="theme-list" class="theme-list"></div>
+            </div>
+          </div>
+
+          <div id="settings-popover" class="popover settings-popover" hidden>
+            <label class="setting-row">
+              <span>Backgrounds</span>
+              <input id="opt-backgrounds" class="switch" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Line numbers</span>
+              <input id="opt-line-numbers" class="switch" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Word wrap</span>
+              <input id="opt-word-wrap" class="switch" type="checkbox" />
+            </label>
+            <div class="setting-row indicator-row">
+              <span>Indicator style</span>
+              <div class="segmented small" id="indicator-style">
+                <button type="button" data-indicator="bars" class="active" title="Bars">
+                  <span class="icon-slot" data-icon="alignJustify"></span>
+                </button>
+                <button type="button" data-indicator="classic" title="Classic">
+                  <span class="icon-slot" data-icon="squarePlus"></span>
+                </button>
+                <button type="button" data-indicator="none" title="None">
+                  <span class="icon-slot" data-icon="eyeOff"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-head">
+            <button id="tree-toggle-sidebar" type="button" class="icon-button sidebar-toggle" aria-label="Collapse file tree" title="Collapse file tree">
+              <span class="icon-slot" data-icon="panelLeftClose"></span>
+            </button>
+            <button id="tree-filter-toggle" type="button" class="icon-button sidebar-search" aria-label="Search files" title="Search files" aria-expanded="false">
+              <span class="icon-slot" data-icon="search"></span>
+            </button>
+          </div>
+          <input id="tree-filter" class="tree-filter" type="search" placeholder="Filter files…" spellcheck="false" hidden />
+          <div id="file-tree" class="file-tree" role="tree"></div>
+          <div class="sidebar-stats" id="sidebar-stats">
+            <button id="stats-toggle" type="button" class="stats-head" aria-expanded="false">
+              <span class="icon-slot" data-icon="chartColumn"></span>
+              <span>Diff Stats</span><span class="stats-caret">▸</span>
+            </button>
+            <div id="stats-body" class="stats-body" hidden>
+              <div class="stat-row"><span>Files</span><span id="stat-files">0</span></div>
+              <div class="stat-row"><span>Additions</span><span id="stat-additions" class="stat-add">0</span></div>
+              <div class="stat-row"><span>Deletions</span><span id="stat-deletions" class="stat-del">0</span></div>
+              <div class="stat-row"><span>Lines</span><span id="stat-lines">0</span></div>
+            </div>
+          </div>
+        </aside>
+        <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize file tree" title="Drag to resize file tree"></div>
+
+        <main class="diff-pane" id="diff-pane">
+          <div id="status-row" class="status-row">
+            <span class="status-spinner"></span>
+            <span id="status-text">Fetching diff from git…</span>
+          </div>
+          <div id="diff-content" class="diff-content" hidden></div>
+          <div id="error-panel" class="error-panel" hidden>
+            <div class="error-title">Could not load diff</div>
+            <pre id="error-message"></pre>
+            <button id="retry-button" type="button" class="primary-button small">Retry</button>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

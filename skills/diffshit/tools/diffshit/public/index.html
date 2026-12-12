@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DiffShit — view local git diffs</title>
+    <meta
+      name="description"
+      content="A local-git diff viewer with a file tree and code view."
+    />
+    <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)" />
+    <script id="docs-theme-bootstrap">
+      (function () {
+        try {
+          var read = function (key) { try { return localStorage.getItem(key); } catch { return null; } };
+          var mode = read('theme');
+          var scheme = mode === 'light' || mode === 'dark'
+            ? mode
+            : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          var name = read(scheme === 'dark' ? 'diffshub-dark-theme' : 'diffshub-light-theme');
+          var cache = read('diffshub-theme-bootstrap');
+          if (cache != null) {
+            var parsed = JSON.parse(cache);
+            var entry = parsed.version === 2 ? parsed[scheme] : null;
+            if (entry != null && entry.themeName === name && entry.style != null && typeof entry.style === 'object') {
+              var style = document.createElement('style');
+              style.id = 'diffshub-theme-bootstrap-style';
+              document.head.appendChild(style);
+              var index = style.sheet.insertRule('.diffshub-theme-bootstrap {}', 0);
+              var rule = style.sheet.cssRules[index];
+              Object.keys(entry.style).forEach(function (key) {
+                if (typeof entry.style[key] === 'string') {
+                  rule.style.setProperty(key === 'backgroundColor' ? 'background-color' : key, entry.style[key]);
+                }
+              });
+            }
+          }
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(scheme);
+          root.style.colorScheme = scheme;
+          root.dataset.theme = name || (scheme === 'dark' ? 'pierre-dark-soft' : 'pierre-light-soft');
+        } catch (error) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer data-page="home"></script>
+  </head>
+  <body class="home-body diffshub-theme-bootstrap">
+    <main class="home-shell">
+      <section class="home-card">
+        <form id="open-form" class="open-form" autocomplete="off">
+          <label class="field">
+            <span class="field-label">Repository path</span>
+            <span class="repo-row">
+              <input
+                id="repo-input"
+                name="repo"
+                type="text"
+                required
+                spellcheck="false"
+                placeholder="/Users/you/src/my-repo"
+              />
+              <button id="browse-button" type="button" class="secondary-button">Browse…</button>
+            </span>
+            <span id="repo-hint" class="field-hint">Enter a path or open a directory.</span>
+          </label>
+
+          <div class="compare-tabs" id="compare-tabs" role="tablist">
+            <button type="button" class="compare-tab active" data-panel="refs" role="tab">Two refs</button>
+            <button type="button" class="compare-tab" data-panel="commit" role="tab">Single commit</button>
+            <button type="button" class="compare-tab" data-panel="worktree" role="tab">Working tree</button>
+          </div>
+
+          <div class="compare-panel" id="panel-refs" data-panel="refs">
+            <div class="field-row refs-row">
+              <label class="field">
+                <span class="field-label">Base</span>
+                <div class="combo" data-combo="base">
+                  <input id="base-input" class="combo-input" type="text" spellcheck="false" placeholder="v1.2.0" />
+                  <div class="combo-menu" hidden></div>
+                </div>
+              </label>
+              <label class="field">
+                <span class="field-label">Head</span>
+                <div class="combo" data-combo="head">
+                  <input id="head-input" class="combo-input" type="text" spellcheck="false" placeholder="v1.2.1" />
+                  <div class="combo-menu" hidden></div>
+                </div>
+              </label>
+            </div>
+            <span class="panel-note">Pick two tags, two branches, or any two commits — by name or hash.</span>
+          </div>
+
+          <div class="compare-panel" id="panel-commit" data-panel="commit" hidden>
+            <label class="field">
+              <span class="field-label">Commit — hash, branch, or tag</span>
+              <div class="combo" data-combo="commit">
+                <input id="commit-input" class="combo-input" type="text" spellcheck="false" placeholder="HEAD" />
+                <div class="combo-menu" hidden></div>
+              </div>
+            </label>
+            <span class="panel-note">Shows the changes introduced by that commit.</span>
+          </div>
+
+          <div class="compare-panel" id="panel-worktree" data-panel="worktree" hidden>
+            <span class="panel-note">Shows uncommitted changes in the working tree.</span>
+          </div>
+
+          <button type="submit" class="primary-button">Open diff <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>
