@@ -19,6 +19,19 @@ const shikiStub = path.join(root, 'scripts', 'shiki-stub.mjs');
 const themesStub = path.join(root, 'scripts', 'themes-stub.mjs');
 const highlightsThemesLoaderStub = path.join(root, 'scripts', 'highlights-themes-loader-stub.mjs');
 const highlightsWrapper = path.join(root, 'src', 'highlights.mjs');
+const consoleNoop = '__consoleNoop';
+const consoleNoopFile = path.join(root, 'scripts', 'console-noop.mjs');
+const consoleMethods = [
+  'assert', 'clear', 'count', 'countReset', 'debug', 'dir', 'dirxml', 'error',
+  'group', 'groupCollapsed', 'groupEnd', 'info', 'log', 'table', 'time',
+  'timeEnd', 'timeLog', 'trace', 'warn',
+];
+const defines = {
+  'process.env.NODE_ENV': '"production"',
+};
+for (const method of consoleMethods) {
+  defines[`console.${method}`] = consoleNoop;
+}
 
 const { pierreThemes, shikiThemes } = await import('@pierre/theming/themes');
 const pierreThemeList = pierreThemes.getThemes();
@@ -47,11 +60,10 @@ await build({
   absWorkingDir: root,
   entryPoints: ['src/main.js'],
   bundle: true,
-  define: {
-    'process.env.NODE_ENV': '"production"',
-  },
+  define: defines,
   drop: ['console', 'debugger'],
   format: 'iife',
+  inject: [consoleNoopFile],
   logLevel: 'warning',
   minify: true,
   outfile: 'public/app.js',
