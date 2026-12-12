@@ -66,3 +66,17 @@ cp -rf ./plugins/fp-check ~/.agents/skills/trailofbits/
 cp -rf ./plugins/insecure-defaults ~/.agents/skills/trailofbits/
 cp -rf ./plugins/sharp-edges ~/.agents/skills/trailofbits/
 ```
+
+## [pierrecomputer/pierre](https://github.com/pierrecomputer/pierre)
+
+```sh
+# Clone the repository
+rm -rf ~/.agents/skills/pierre
+mkdir -p ~/.agents/skills/pierre
+cp -rf ./skills/diffs ~/.agents/skills/pierre/
+cp -rf ./skills/highlights ~/.agents/skills/pierre/
+cp -rf ./skills/theme ~/.agents/skills/pierre/
+cp -rf ./skills/theming ~/.agents/skills/pierre/
+cp -rf ./skills/trees ~/.agents/skills/pierre/
+```
+
