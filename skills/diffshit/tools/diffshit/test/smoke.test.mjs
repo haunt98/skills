@@ -52,6 +52,15 @@ wordWrap.checked = false;
 wordWrap.dispatchEvent(new window.Event('change'));
 assert.ok(!document.body.classList.contains('word-wrap'));
 
+const filter = document.getElementById('tree-filter');
+filter.value = 'optgo';
+filter.dispatchEvent(new window.Event('input'));
+const optionFile = [...document.querySelectorAll('.tree-file')].find((el) => el.dataset.path === 'options.go');
+assert.ok(optionFile != null && !optionFile.classList.contains('filtered-out'));
+filter.value = 'zzz';
+filter.dispatchEvent(new window.Event('input'));
+assert.ok(optionFile.classList.contains('filtered-out'));
+
 const themeEntries = document.getElementById('theme-entries');
 assert.equal(themeEntries.children.length, 2);
 assert.match(themeEntries.children[0].textContent, /pierre-light-soft/);

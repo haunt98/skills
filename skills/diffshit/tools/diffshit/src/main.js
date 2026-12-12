@@ -191,6 +191,20 @@ async function getRefs(repo) {
   return data;
 }
 
+function fuzzyMatch(needle, haystack) {
+  const terms = needle.trim().toLowerCase().split(/\s+/).filter((term) => term !== '');
+  if (terms.length === 0) return true;
+  const target = haystack.toLowerCase();
+  return terms.every((term) => {
+    let index = 0;
+    for (const char of target) {
+      if (char === term[index]) index += 1;
+      if (index === term.length) return true;
+    }
+    return false;
+  });
+}
+
 function createCombo(root, getRefsData) {
   const input = root.querySelector('.combo-input');
   const menu = root.querySelector('.combo-menu');
@@ -217,7 +231,7 @@ function createCombo(root, getRefsData) {
       options.push({ group: 'Commits', value: commit.hash, meta: `${commit.date} ${commit.subject}` });
     }
     options = options.filter((option) =>
-      option.value.toLowerCase().includes(needle) || option.meta.toLowerCase().includes(needle)
+      fuzzyMatch(needle, option.value) || fuzzyMatch(needle, option.meta)
     );
 
     menu.innerHTML = '';
@@ -1029,7 +1043,7 @@ function applyTreeFilter(value) {
   const query = value.trim().toLowerCase();
   const files = [...document.querySelectorAll('.tree-file')];
   for (const el of files) {
-    el.classList.toggle('filtered-out', query !== '' && !el.dataset.path.includes(query));
+    el.classList.toggle('filtered-out', !fuzzyMatch(query, el.dataset.path));
   }
   for (const el of document.querySelectorAll('.tree-dir')) {
     const anyVisible = files.some(
