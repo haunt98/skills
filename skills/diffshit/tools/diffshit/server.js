@@ -214,7 +214,7 @@ async function installedFontFamilies() {
 
 function isMonospaceFont(filePath) {
   try {
-    const font = opentype.loadSync(filePath);
+    const font = opentype.parse(fs.readFileSync(filePath));
     if (font.tables?.post?.isFixedPitch === 1) return true;
     const widths = ['i', 'm', 'W', '0', ' '].map((char) => font.charToGlyph(char)?.advanceWidth);
     return widths.every((width) => width != null && Math.abs(width - widths[0]) < 0.5);
