@@ -10,7 +10,7 @@
     "test": "npm run build && node --no-experimental-webstorage test/highlight.test.mjs && node --no-experimental-webstorage test/smoke.test.mjs && node --no-experimental-webstorage test/home.test.mjs"
   },
   "dependencies": {
-    "@pierre/diffs": "1.7.2",
+    "@pierre/diffs": "1.7.3",
     "@pierre/highlights": "0.7.0",
     "@pierre/theming": "1.0.2",
     "@pierre/trees": "1.1.1",
