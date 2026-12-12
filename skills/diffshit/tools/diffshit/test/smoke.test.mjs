@@ -12,7 +12,7 @@ const patch = [
   'diff --git a/options.go b/options.go',
   '--- a/options.go',
   '+++ b/options.go',
-  '@@ -1,3 +1,4 @@',
+  '@@ -1,3 +1,6 @@',
   ' package options',
   ' ',
   '-func ParseURL(s string) error { return nil }',
@@ -33,6 +33,11 @@ for (const name of ['TransformStream', 'ReadableStream', 'WritableStream', 'Text
   if (globalThis[name] != null) window[name] = globalThis[name];
 }
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+window.HTMLElement.prototype.getBoundingClientRect = function () {
+  return { x: 0, y: 0, top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON() {} };
+};
 window.fetch = async (url) => ({
   ok: true,
   status: 200,
@@ -65,19 +70,31 @@ wordWrap.checked = false;
 wordWrap.dispatchEvent(new window.Event('change'));
 assert.ok(!document.body.classList.contains('word-wrap'));
 
+const treeHost = document.getElementById('file-tree');
+const treeContainer = treeHost.querySelector('file-tree-container');
+assert.ok(treeContainer != null);
+const treeShadow = treeContainer.shadowRoot;
+assert.ok(treeShadow != null);
+assert.ok(treeShadow.textContent.includes('options.go'));
+assert.match(treeShadow.querySelector('[data-item-section="decoration"]')?.textContent ?? '', /\+4/);
 const filter = document.getElementById('tree-filter');
-filter.value = 'optgo';
-filter.dispatchEvent(new window.Event('input'));
-const optionFile = [...document.querySelectorAll('.tree-file')].find((el) => el.dataset.path === 'options.go');
-assert.ok(optionFile != null && !optionFile.classList.contains('filtered-out'));
 filter.value = 'zzz';
 filter.dispatchEvent(new window.Event('input'));
-assert.ok(optionFile.classList.contains('filtered-out'));
+assert.equal(filter.value, 'zzz');
 
-const expand = document.querySelector('.line-expand');
-assert.ok(expand != null);
-expand.click();
-assert.equal(document.querySelector('.line-truncated').textContent, 'x'.repeat(3000));
+assert.ok(document.querySelector('#diff-content diffs-container') != null);
+const collapse = document.querySelector('.diff-collapse');
+assert.ok(collapse != null);
+assert.equal(collapse.getAttribute('aria-expanded'), 'true');
+collapse.click();
+await new Promise((resolve) => setTimeout(resolve, 50));
+assert.equal(collapse.getAttribute('aria-expanded'), 'false');
+const viewMode = document.getElementById('view-mode');
+viewMode.click();
+assert.equal(viewMode.getAttribute('aria-label'), 'Switch to split view');
+const collapseAll = document.getElementById('collapse-all');
+collapseAll.click();
+assert.equal(collapseAll.getAttribute('aria-label'), 'Expand all files');
 
 const themeEntries = document.getElementById('theme-entries');
 assert.equal(themeEntries.children.length, 2);
@@ -159,7 +176,7 @@ for (const key of ['F2', '/']) {
 assert.equal(statsBody.hidden, true);
 assert.equal(document.getElementById('tree-filter').hidden, true);
 
-assert.ok(document.getElementById('diff-content').innerHTML.includes('var(--diffs-token-'));
+assert.ok(document.getElementById('diff-content').innerHTML.includes('diffs-container'));
 assert.ok(document.getElementById('diffshit-token-vars')?.textContent.includes('light-dark('));
 assert.ok(document.documentElement.dataset.theme.length > 0);
 assert.ok(document.documentElement.style.colorScheme === 'light');

@@ -559,7 +559,8 @@ body.resizing-tree .diff-pane { pointer-events: none; }
 .tree-filter:focus { border-color: var(--accent); }
 .file-tree {
   flex: 1 1 auto;
-  overflow: auto;
+  min-height: 0;
+  overflow: hidden;
   padding: 0 6px 10px;
   scrollbar-color: transparent transparent;
   scrollbar-width: thin;
@@ -655,15 +656,12 @@ body.resizing-tree .diff-pane { pointer-events: none; }
 
 .diff-pane {
   flex: 1 1 auto;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   min-width: 0;
   position: relative;
   background: var(--bg);
-  scrollbar-color: transparent transparent;
-  scrollbar-width: thin;
-}
-.diff-pane:hover {
-  scrollbar-color: var(--diffshit-scrollbar-thumb, var(--color-muted-foreground)) var(--diffshit-scrollbar-track, var(--color-background));
 }
 .status-row {
   display: flex;
@@ -693,8 +691,37 @@ body.resizing-tree .diff-pane { pointer-events: none; }
   padding: 12px;
   color: var(--text-muted);
 }
-.diff-content { padding: 8px 12px 80px; font-size: var(--diffshit-code-font-size, 13px); }
+.diff-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  font-size: var(--diffshit-code-font-size, 13px);
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+.diff-content:hover {
+  scrollbar-color: var(--diffshit-scrollbar-thumb, var(--color-muted-foreground)) var(--diffshit-scrollbar-track, var(--color-background));
+}
 .diff-content[hidden] { display: none; }
+
+.diff-collapse {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.diff-collapse:hover { background: var(--surface-2, transparent); border-radius: 4px; }
+.diff-collapse svg { width: 16px; height: 16px; transition: transform 0.12s ease; }
+.diff-collapse[aria-expanded="true"] svg { transform: rotate(90deg); }
+.diff-collapse:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 
 .file-card { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; background: var(--bg); content-visibility: auto; contain-intrinsic-size: auto 400px; }
 .file-head {
@@ -760,8 +787,6 @@ body.resizing-tree .diff-pane { pointer-events: none; }
   white-space: pre;
   font-size: var(--diffshit-code-font-size, 13px);
   line-height: calc(var(--diffshit-code-font-size, 13px) + 7px);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 20px;
 }
 .code-row.line-added, .split-side.line-added { background: var(--added-line); }
 .code-row.line-deleted, .split-side.line-deleted { background: var(--deleted-line); }
@@ -784,7 +809,7 @@ body.resizing-tree .diff-pane { pointer-events: none; }
 .line-meta { color: var(--text-faint); font-style: italic; padding-left: 64px; }
 
 /* split view */
-.split-row { display: flex; content-visibility: auto; contain-intrinsic-size: auto 20px; }
+.split-row { display: flex; }
 .split-side { flex: 1 1 50%; min-width: 0; display: flex; border-right: 1px solid var(--border); white-space: pre; }
 .split-side:last-child { border-right: 0; }
 .split-side .line-no { flex-basis: 42px; }

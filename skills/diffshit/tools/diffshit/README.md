@@ -12,7 +12,7 @@ node server.js
 ```
 
 Open http://127.0.0.1:2803. Node.js and `git` must be on `PATH`. The first run
-needs `npm install` to fetch the Pierre highlighting and theming packages;
+needs `npm install` to fetch the Pierre diffs, trees, highlighting, and theming packages;
 `npm start` rebuilds the browser bundle from `src/` before starting the server.
 
 The server binds to `127.0.0.1` only. Override with `DIFFSHIT_HOST` and
@@ -82,5 +82,5 @@ and paths are validated before use. Diffs are capped at a 64 MB git buffer.
 npm test
 ```
 
-The test covers the unified-diff parser, tree building, split-view pairing,
-highlighting, and the HTTP endpoints.
+The test covers theme tokens, the viewer shell, and the HTTP endpoints. Diff
+parsing and syntax highlighting are provided by `@pierre/diffs`.

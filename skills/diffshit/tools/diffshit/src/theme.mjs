@@ -189,6 +189,16 @@ export function chromeMapping(tokens, theme) {
   return out;
 }
 
+const ANSI_KEYS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].flatMap(
+  (name) => {
+    const title = name[0].toUpperCase() + name.slice(1);
+    return [
+      [name, `terminal.ansi${title}`],
+      [`bright-${name}`, `terminal.ansiBright${title}`],
+    ];
+  }
+);
+
 const DECORATIONS = [
   ['addition', 'gitDecoration.addedResourceForeground', 'terminal.ansiGreen', '#0dbe4e', '#5ecc71'],
   ['deletion', 'gitDecoration.deletedResourceForeground', 'terminal.ansiRed', '#ff2e3f', '#ff6762'],
@@ -211,6 +221,12 @@ export function themeTokenStyle(theme) {
   }
   out[`${TOKEN_PREFIX}foreground`] ??= theme.fg;
   out[`${TOKEN_PREFIX}background`] ??= theme.bg;
+  out['--diffs-foreground'] ??= theme.fg;
+  out['--diffs-background'] ??= theme.bg;
+  for (const [name, key] of ANSI_KEYS) {
+    const value = theme.colors?.[key];
+    if (value != null && value !== '') out[`--diffs-ansi-${name}`] ??= value;
+  }
   for (const [kind, gitKey, ansiKey, light, dark] of DECORATIONS) {
     out[`--diffs-${kind}-color-override`] = theme.colors?.[gitKey]
       ?? theme.colors?.[ansiKey]
@@ -267,6 +283,12 @@ function applyTokenVariables(light, dark, scheme) {
 }
 
 let lastSignature = '';
+const appliedListeners = new Set();
+
+export function onThemeApplied(listener) {
+  appliedListeners.add(listener);
+  return () => appliedListeners.delete(listener);
+}
 
 export function applyTheme() {
   const state = controller.getState();
@@ -304,6 +326,7 @@ export function applyTheme() {
   document.getElementById('diffshub-theme-bootstrap-style')?.remove();
   root.dataset.theme = theme.name;
   root.style.colorScheme = scheme;
+  for (const listener of appliedListeners) listener();
   return true;
 }
 
@@ -326,8 +349,8 @@ export function listThemes() {
   return entries;
 }
 
-export function getThemeMode() {
-  return controller.getState().mode;
+export function getResolvedTheme() {
+  return controller.getState().resolvedTheme;
 }
 
 export function getThemeState() {

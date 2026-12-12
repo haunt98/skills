@@ -1,13 +1,17 @@
-import { parsePatch, buildTree, buildSplitRows, fileLineCount } from './parser.mjs';
-import { initHighlighter, langForPath, tokenizeCode, assignTokens, renderTokens, escapeHtml } from './highlight.mjs';
+import { escapeHtml } from './highlight.mjs';
 import {
   applyTheme, subscribe, listThemes, getThemeState, setThemeMode, setThemeName,
 } from './theme.mjs';
+import {
+  prepareDiff, setCodeViewDiff, setCodeViewStyle, setCodeViewCollapsed,
+  setCodeViewDisplay, syncCodeViewTheme,
+} from './codeview.mjs';
+import { setFileTreeFiles, setFileTreeSearch } from './filetree.mjs';
 import { icon, hydrateIcons } from './icons.mjs';
 
 const page = document.querySelector('script[data-page]')?.dataset.page;
 
-subscribe(() => {});
+subscribe(() => { syncCodeViewTheme(); });
 applyTheme();
 
 function stored(key) {
@@ -191,18 +195,8 @@ async function getRefs(repo) {
   return data;
 }
 
-function fuzzyMatch(needle, haystack) {
-  const terms = needle.trim().toLowerCase().split(/\s+/).filter((term) => term !== '');
-  if (terms.length === 0) return true;
-  const target = haystack.toLowerCase();
-  return terms.every((term) => {
-    let index = 0;
-    for (const char of target) {
-      if (char === term[index]) index += 1;
-      if (index === term.length) return true;
-    }
-    return false;
-  });
+function matchesSearch(needle, value) {
+  return value.toLowerCase().includes(needle);
 }
 
 function createCombo(root, getRefsData) {
@@ -218,7 +212,7 @@ function createCombo(root, getRefsData) {
   }
 
   function render() {
-    const needle = input.value.trim().toLowerCase();
+    const needle = input.value.trim().replaceAll('\\', '/').toLowerCase();
     const data = getRefsData();
     options = [];
     for (const branch of data.branches) {
@@ -231,7 +225,7 @@ function createCombo(root, getRefsData) {
       options.push({ group: 'Commits', value: commit.hash, meta: `${commit.date} ${commit.subject}` });
     }
     options = options.filter((option) =>
-      fuzzyMatch(needle, option.value) || fuzzyMatch(needle, option.meta)
+      matchesSearch(needle, option.value) || matchesSearch(needle, option.meta)
     );
 
     menu.innerHTML = '';
@@ -309,82 +303,8 @@ async function getRepoInfo(repo) {
 
 // ---------- Viewer page ----------
 
-let currentFiles = [];
 let splitView = true;
 let query = { repo: '', range: '', mode: 'auto' };
-let highlighterWorker = null;
-let workerSequence = 0;
-const workerRequests = new Map();
-const MAX_LINE_CHARS = 2000;
-const truncatedLines = new Map();
-let truncatedId = 0;
-
-function getHighlighterWorker() {
-  if (highlighterWorker != null) return highlighterWorker;
-  if (typeof Worker !== 'function') return null;
-  try {
-    highlighterWorker = new Worker('/highlight-worker.js');
-    highlighterWorker.addEventListener('message', (event) => {
-      const request = workerRequests.get(event.data.id);
-      if (request == null) return;
-      workerRequests.delete(event.data.id);
-      if (event.data.error != null) request.reject(new Error(event.data.error));
-      else request.resolve(event.data.tokens);
-    });
-    highlighterWorker.addEventListener('error', () => {
-      for (const request of workerRequests.values()) request.reject(new Error('Highlighter worker failed'));
-      workerRequests.clear();
-      highlighterWorker = null;
-    });
-  } catch {
-    highlighterWorker = null;
-  }
-  return highlighterWorker;
-}
-
-async function tokenizeFiles(files) {
-  const jobs = [];
-  const targets = [];
-  for (const file of files) {
-    if (file.binary) continue;
-    const lang = langForPath(file.path);
-    const groups = [];
-    const codeLines = [];
-    for (const hunk of file.hunks) {
-      const entries = hunk.lines.filter((line) => line.type !== 'meta');
-      for (const line of hunk.lines) line.tokens = null;
-      if (lang == null || entries.length === 0) continue;
-      groups.push(entries);
-      codeLines.push(...entries.map((line) => line.text));
-    }
-    if (groups.length === 0) continue;
-    jobs.push({ code: codeLines.join('\n'), lang });
-    targets.push(groups);
-  }
-  if (jobs.length === 0) return;
-
-  const worker = getHighlighterWorker();
-  let results;
-  if (worker == null) {
-    await initHighlighter();
-    results = jobs.map((job) => tokenizeCode(job.code, job.lang));
-  } else {
-    const id = ++workerSequence;
-    results = await new Promise((resolve, reject) => {
-      workerRequests.set(id, { resolve, reject });
-      worker.postMessage({ id, jobs });
-    });
-  }
-  targets.forEach((groups, index) => {
-    const lines = results[index];
-    let offset = 0;
-    for (const entries of groups) {
-      assignTokens(entries, lines == null ? null : lines.slice(offset, offset + entries.length));
-      offset += entries.length;
-    }
-  });
-}
-
 function showTreeFilter() {
   const filter = document.getElementById('tree-filter');
   if (filter.hidden) {
@@ -400,7 +320,7 @@ function hideTreeFilter() {
   filter.value = '';
   filter.hidden = true;
   document.getElementById('tree-filter-toggle').setAttribute('aria-expanded', 'false');
-  applyTreeFilter('');
+  setFileTreeSearch('');
 }
 
 function initView() {
@@ -415,16 +335,9 @@ function initView() {
 
   initViewerChrome();
   document.getElementById('retry-button').addEventListener('click', loadDiff);
-  document.getElementById('diff-content').addEventListener('click', (event) => {
-    const button = event.target.closest('.line-expand');
-    if (button == null) return;
-    const full = truncatedLines.get(Number(button.dataset.expand));
-    if (full == null) return;
-    button.closest('.line-truncated').textContent = full;
-  });
   const filter = document.getElementById('tree-filter');
   filter.addEventListener('input', (event) => {
-    applyTreeFilter(event.target.value);
+    setFileTreeSearch(event.target.value);
   });
 
   void loadDiff();
@@ -546,7 +459,7 @@ function initViewerChrome() {
   viewButton.addEventListener('click', () => {
     splitView = !splitView;
     syncViewButton();
-    renderDiff(currentFiles);
+    setCodeViewStyle(splitView);
   });
   syncViewButton();
 
@@ -559,7 +472,7 @@ function initViewerChrome() {
   }
   collapseButton.addEventListener('click', () => {
     collapsed = !collapsed;
-    setAllCollapsed(collapsed);
+    setCodeViewCollapsed(collapsed);
     syncCollapseButton();
   });
   syncCollapseButton();
@@ -798,6 +711,19 @@ function initTreeResizer(sidebar, syncToggle) {
   });
 }
 
+function codeViewDisplay() {
+  const wrap = stored('diffshit-word-wrap');
+  const numbers = stored('diffshit-line-numbers');
+  const backgrounds = stored('diffshit-backgrounds');
+  const indicator = stored('diffshit-indicator');
+  return {
+    overflow: wrap == null || wrap === 'true' ? 'wrap' : 'scroll',
+    disableLineNumbers: numbers != null && numbers === 'false',
+    disableBackground: backgrounds != null && backgrounds === 'false',
+    diffIndicators: ['bars', 'classic', 'none'].includes(indicator) ? indicator : 'bars',
+  };
+}
+
 function applyDisplayOption(id, key, defaultValue, className, invert = false) {
   const input = document.getElementById(id);
   const saved = stored(key);
@@ -807,6 +733,7 @@ function applyDisplayOption(id, key, defaultValue, className, invert = false) {
   input.addEventListener('change', () => {
     save(key, String(input.checked));
     document.body.classList.toggle(className, invert ? !input.checked : input.checked);
+    setCodeViewDisplay(codeViewDisplay());
   });
 }
 
@@ -818,6 +745,7 @@ function applyIndicator() {
   document.querySelectorAll('#indicator-style button').forEach((button) => {
     button.classList.toggle('active', button.dataset.indicator === value);
   });
+  setCodeViewDisplay(codeViewDisplay());
 }
 
 function toggleStats() {
@@ -829,15 +757,6 @@ function toggleStats() {
   button.querySelector('.stats-caret').textContent = expanded ? '▾' : '▸';
 }
 
-function fileIcon(name) {
-  const dot = name.lastIndexOf('.');
-  const ext = dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
-  const known = new Set(['go', 'js', 'ts', 'py', 'rb', 'rs', 'md', 'json']);
-  const key = ext === 'jsx' || ext === 'tsx' ? ext.slice(0, 2) : ext;
-  const label = key === '' ? '•' : key.slice(0, 2).toUpperCase();
-  return `<span class="file-icon ${known.has(ext) ? key : ''}">${label}</span>`;
-}
-
 async function loadDiff() {
   const status = document.getElementById('status-row');
   const content = document.getElementById('diff-content');
@@ -846,7 +765,6 @@ async function loadDiff() {
   status.querySelector('#status-text').textContent = 'Fetching diff from git…';
   content.hidden = true;
   errorPanel.hidden = true;
-  truncatedLines.clear();
 
   try {
     const params = new URLSearchParams(query);
@@ -855,14 +773,12 @@ async function loadDiff() {
     if (!response.ok) {
       throw new Error(text.trim() || `Request failed (${response.status})`);
     }
-    const files = parsePatch(text);
-    await tokenizeFiles(files);
-    currentFiles = files;
+    const prepared = prepareDiff(text);
     status.hidden = true;
-    renderStats(files);
-    renderTree(files);
-    renderDiff(files);
     content.hidden = false;
+    setCodeViewDiff(content, prepared, codeViewDisplay());
+    renderStats(prepared.files);
+    setFileTreeFiles(prepared.files);
   } catch (error) {
     status.hidden = true;
     document.getElementById('error-message').textContent =
@@ -874,202 +790,11 @@ async function loadDiff() {
 function renderStats(files) {
   const additions = files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = files.reduce((sum, file) => sum + file.deletions, 0);
-  const lines = files.reduce((sum, file) => sum + fileLineCount(file), 0);
+  const lines = files.reduce((sum, file) => sum + file.lines, 0);
   document.getElementById('stat-files').textContent = `${files.length}`;
   document.getElementById('stat-additions').textContent = `+${additions}`;
   document.getElementById('stat-deletions').textContent = `−${deletions}`;
   document.getElementById('stat-lines').textContent = lines.toLocaleString('en-US');
-}
-
-function setAllCollapsed(collapsed) {
-  document.querySelectorAll('.file-body').forEach((body) => {
-    body.classList.toggle('collapsed', collapsed);
-  });
-  document.querySelectorAll('.file-collapse').forEach((button) => {
-    button.textContent = collapsed ? '▸' : '▾';
-  });
-}
-
-function renderDiff(files) {
-  const host = document.getElementById('diff-content');
-  host.innerHTML = '';
-  if (files.length === 0) {
-    const note = document.createElement('div');
-    note.className = 'binary-note';
-    note.textContent = 'No changes.';
-    host.appendChild(note);
-    return;
-  }
-
-  files.forEach((file, index) => {
-    const card = document.createElement('section');
-    card.className = 'file-card';
-    card.id = `file-${index}`;
-    const statusLabel = { modified: 'M', added: 'A', deleted: 'D', renamed: 'R' }[file.status] || 'M';
-    const head = document.createElement('div');
-    head.className = 'file-head';
-    head.innerHTML = [
-      `<button type="button" class="file-collapse" data-index="${index}" aria-label="Collapse file">▾</button>`,
-      `<span class="file-path" title="${escapeHtml(file.path)}">${escapeHtml(file.path)}</span>`,
-      `<span class="file-status ${file.status}">${statusLabel}</span>`,
-      `<span class="file-stats"><span class="stat-add">+${file.additions}</span><span class="stat-del">−${file.deletions}</span></span>`,
-    ].join('');
-    head.querySelector('.file-collapse').addEventListener('click', (event) => {
-      const body = card.querySelector('.file-body');
-      const collapsed = body.classList.toggle('collapsed');
-      event.currentTarget.textContent = collapsed ? '▸' : '▾';
-    });
-
-    const body = document.createElement('div');
-    body.className = 'file-body';
-    body.innerHTML = renderFileBody(file);
-
-    card.append(head, body);
-    host.appendChild(card);
-  });
-}
-
-function renderFileBody(file) {
-  if (file.binary) {
-    return '<div class="binary-note">Binary file changed</div>';
-  }
-  const parts = [];
-  let oldEnd = 0;
-  let newEnd = 0;
-  for (const hunk of file.hunks) {
-    const skipped = Math.max(hunk.oldStart - oldEnd - 1, hunk.newStart - newEnd - 1);
-    if (skipped > 0) {
-      parts.push(`<div class="collapsed-lines">${skipped.toLocaleString('en-US')} unmodified ${skipped === 1 ? 'line' : 'lines'}</div>`);
-    }
-    const section = hunk.section === '' ? '' : `<span class="hunk-section">${escapeHtml(hunk.section)}</span>`;
-    parts.push(`<div class="hunk-header"><span>${escapeHtml(hunk.header)}</span>${section}</div>`);
-    if (splitView) {
-      for (const row of buildSplitRows(hunk)) {
-        parts.push(`<div class="split-row">${sideHtml(row.left, 'left')}${sideHtml(row.right, 'right')}</div>`);
-      }
-    } else {
-      for (const line of hunk.lines) {
-        parts.push(unifiedLineHtml(line));
-      }
-    }
-    oldEnd = hunk.oldStart + hunk.lines.filter((line) => line.type === 'ctx' || line.type === 'del').length - 1;
-    newEnd = hunk.newStart + hunk.lines.filter((line) => line.type === 'ctx' || line.type === 'add').length - 1;
-  }
-  if (parts.length === 0) return '<div class="binary-note">No textual changes in this file</div>';
-  return parts.join('');
-}
-
-function renderLine(line) {
-  const text = line.text ?? '';
-  if (text.length <= MAX_LINE_CHARS) return renderTokens(line.tokens, text);
-  const id = ++truncatedId;
-  truncatedLines.set(id, text);
-  return `<span class="line-truncated"><span>${escapeHtml(text.slice(0, MAX_LINE_CHARS))}</span><button type="button" class="line-expand" data-expand="${id}">… (${text.length.toLocaleString('en-US')} chars, click to expand)</button></span>`;
-}
-
-function sideHtml(line, side) {
-  if (line == null) {
-    return '<div class="split-side split-empty"><span class="line-no"></span><span class="line-marker"></span><span class="line-code"></span></div>';
-  }
-  if (line.type === 'meta') {
-    return `<div class="split-side line-meta"><span class="line-no"></span><span class="line-marker"></span><span class="line-code">${escapeHtml(line.text)}</span></div>`;
-  }
-  const cls = line.type === 'del' ? 'line-deleted' : line.type === 'add' ? 'line-added' : '';
-  const num = side === 'left' ? line.oldNo : line.newNo;
-  const marker = line.type === 'del' ? '−' : line.type === 'add' ? '+' : ' ';
-  return `<div class="split-side ${cls}"><span class="line-no ${side}">${num ?? ''}</span><span class="line-marker">${marker}</span><span class="line-code">${renderLine(line)}</span></div>`;
-}
-
-function unifiedLineHtml(line) {
-  if (line.type === 'meta') {
-    return `<div class="code-row line-meta"><span class="line-no"></span><span class="line-marker"></span><span class="line-code">${escapeHtml(line.text)}</span></div>`;
-  }
-  const cls = line.type === 'del' ? 'line-deleted' : line.type === 'add' ? 'line-added' : '';
-  const marker = line.type === 'del' ? '−' : line.type === 'add' ? '+' : ' ';
-  return [
-    `<div class="code-row ${cls}">`,
-    `<span class="line-no old">${line.oldNo ?? ''}</span>`,
-    `<span class="line-no new">${line.newNo ?? ''}</span>`,
-    `<span class="line-marker">${marker}</span>`,
-    `<span class="line-code">${renderLine(line)}</span>`,
-    `</div>`,
-  ].join('');
-}
-
-function renderTree(files) {
-  const host = document.getElementById('file-tree');
-  host.innerHTML = '';
-  const root = buildTree(files);
-  renderTreeNode(root, host);
-  applyTreeFilter(document.getElementById('tree-filter').value);
-}
-
-function renderTreeNode(node, container) {
-  const children = [...node.children.values()].sort((a, b) => {
-    if (a.file != null && b.file == null) return 1;
-    if (a.file == null && b.file != null) return -1;
-    return a.name.localeCompare(b.name);
-  });
-  for (const child of children) {
-    if (child.file != null) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `tree-file ${child.file.status}`;
-      button.dataset.path = child.file.path.toLowerCase();
-      button.dataset.target = `file-${child.file.index}`;
-      button.title = child.file.path;
-      button.innerHTML = [
-        `<span class="tree-icon">${fileIcon(child.name)}</span>`,
-        `<span class="tree-name" title="${escapeHtml(child.file.path)}">${escapeHtml(child.name)}</span>`,
-      ].join('');
-      button.addEventListener('click', () => scrollToFile(child.file.index));
-      container.appendChild(button);
-      continue;
-    }
-
-    const wrap = document.createElement('div');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'tree-dir';
-    button.dataset.path = `${child.path.toLowerCase()}/`;
-    button.title = child.path;
-    button.innerHTML = [
-      '<span class="tree-chevron">▾</span>',
-      `<span class="tree-name" title="${escapeHtml(child.path)}">${escapeHtml(child.name)}</span>`,
-    ].join('');
-    const childrenHost = document.createElement('div');
-    childrenHost.className = 'tree-children';
-    button.addEventListener('click', () => {
-      const collapsed = childrenHost.classList.toggle('collapsed');
-      button.querySelector('.tree-chevron').textContent = collapsed ? '▸' : '▾';
-    });
-    wrap.append(button, childrenHost);
-    container.appendChild(wrap);
-    renderTreeNode(child, childrenHost);
-  }
-}
-
-function scrollToFile(index) {
-  const target = document.getElementById(`file-${index}`);
-  if (target == null) return;
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.querySelectorAll('.tree-file.active').forEach((el) => el.classList.remove('active'));
-  const button = document.querySelector(`.tree-file[data-target="file-${index}"]`);
-  button?.classList.add('active');
-}
-
-function applyTreeFilter(value) {
-  const query = value.trim().toLowerCase();
-  const files = [...document.querySelectorAll('.tree-file')];
-  for (const el of files) {
-    el.classList.toggle('filtered-out', !fuzzyMatch(query, el.dataset.path));
-  }
-  for (const el of document.querySelectorAll('.tree-dir')) {
-    const anyVisible = files.some(
-      (file) => !file.classList.contains('filtered-out') && file.dataset.path.startsWith(el.dataset.path)
-    );
-    el.classList.toggle('filtered-out', !anyVisible);
-  }
 }
 
 if (page === 'home') initHome();
