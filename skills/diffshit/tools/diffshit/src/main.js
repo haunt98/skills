@@ -50,6 +50,7 @@ function initHome() {
   let activePanel = 'refs';
   let refs = emptyRefs();
   let validationTimer = 0;
+  let validationController = null;
 
   createCombo(document.querySelector('[data-combo="base"]'), () => refs);
   createCombo(document.querySelector('[data-combo="head"]'), () => refs);
@@ -78,7 +79,7 @@ function initHome() {
   });
 
   repoInput.addEventListener('input', () => {
-    window.clearTimeout(validationTimer);
+    cancelValidation();
     hint.className = 'field-hint';
     hint.textContent = 'Enter a path or open a directory.';
     const repo = repoInput.value.trim();
@@ -87,17 +88,24 @@ function initHome() {
       return;
     }
     validationTimer = window.setTimeout(async () => {
+      const controller = new AbortController();
+      validationController = controller;
       try {
-        const [info, nextRefs] = await Promise.all([getRepoInfo(repo), getRefs(repo)]);
-        if (repoInput.value.trim() !== repo) return;
+        const [info, nextRefs] = await Promise.all([
+          getRepoInfo(repo, controller.signal),
+          getRefs(repo, controller.signal),
+        ]);
+        if (controller.signal.aborted || repoInput.value.trim() !== repo) return;
         refs = nextRefs;
         hint.className = 'field-hint ok';
         hint.textContent = `${info.name} · ${info.branch} @ ${info.head}`;
       } catch (error) {
-        if (repoInput.value.trim() !== repo) return;
+        if (controller.signal.aborted || repoInput.value.trim() !== repo) return;
         refs = emptyRefs();
         hint.className = 'field-hint bad';
         hint.textContent = error instanceof Error ? error.message : 'Not a git repository';
+      } finally {
+        if (validationController === controller) validationController = null;
       }
     }, 250);
   });
@@ -109,6 +117,7 @@ function initHome() {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    cancelValidation();
     const repo = repoInput.value.trim();
     if (repo === '') return;
     const selection = buildSelection();
@@ -129,6 +138,15 @@ function initHome() {
 
   if (repoInput.value.trim() !== '') {
     repoInput.dispatchEvent(new Event('input'));
+  }
+
+  function cancelValidation() {
+    window.clearTimeout(validationTimer);
+    validationTimer = 0;
+    if (validationController != null) {
+      validationController.abort();
+      validationController = null;
+    }
   }
 
   function setActivePanel(panel) {
@@ -192,8 +210,8 @@ function emptyRefs() {
   return { branches: [], tags: [], commits: [] };
 }
 
-async function getRefs(repo) {
-  const response = await fetch(`/api/refs?${new URLSearchParams({ repo })}`);
+async function getRefs(repo, signal) {
+  const response = await fetch(`/api/refs?${new URLSearchParams({ repo })}`, { signal });
   const data = await response.json();
   if (!response.ok || !data.ok) throw new Error(data.error || 'Could not load refs');
   return data;
@@ -295,9 +313,9 @@ function createCombo(root, getRefsData) {
   });
 }
 
-async function getRepoInfo(repo) {
+async function getRepoInfo(repo, signal) {
   const params = new URLSearchParams({ repo });
-  const response = await fetch(`/api/repo?${params}`);
+  const response = await fetch(`/api/repo?${params}`, { signal });
   const data = await response.json();
   if (!response.ok || !data.ok) {
     throw new Error(data.error || `Request failed (${response.status})`);
@@ -307,8 +325,11 @@ async function getRepoInfo(repo) {
 
 // ---------- Viewer page ----------
 
+const MAX_DIFF_CHARS = 32 * 1024 * 1024;
 let splitView = true;
 let query = { repo: '', range: '', mode: 'auto' };
+let loadController = null;
+let loadGeneration = 0;
 function showTreeFilter() {
   const filter = document.getElementById('tree-filter');
   if (filter.hidden) {
@@ -339,6 +360,7 @@ function initView() {
 
   initViewerChrome();
   document.getElementById('retry-button').addEventListener('click', loadDiff);
+  window.addEventListener('pagehide', () => loadController?.abort(), { once: true });
   const filter = document.getElementById('tree-filter');
   filter.addEventListener('input', (event) => {
     setFileTreeSearch(event.target.value);
@@ -746,6 +768,11 @@ async function loadDiff() {
   const status = document.getElementById('status-row');
   const content = document.getElementById('diff-content');
   const errorPanel = document.getElementById('error-panel');
+  const generation = ++loadGeneration;
+  loadController?.abort();
+  const controller = new AbortController();
+  loadController = controller;
+
   status.hidden = false;
   status.querySelector('#status-text').textContent = 'Fetching diff from git…';
   content.hidden = true;
@@ -753,10 +780,14 @@ async function loadDiff() {
 
   try {
     const params = new URLSearchParams(query);
-    const response = await fetch(`/api/diff?${params}`);
+    const response = await fetch(`/api/diff?${params}`, { signal: controller.signal });
     const text = await response.text();
+    if (controller.signal.aborted || generation !== loadGeneration) return;
     if (!response.ok) {
       throw new Error(text.trim() || `Request failed (${response.status})`);
+    }
+    if (text.length > MAX_DIFF_CHARS) {
+      throw new Error(`Diff is too large to display (over ${MAX_DIFF_CHARS / (1024 * 1024)} MB)`);
     }
     const prepared = prepareDiff(text);
     status.hidden = true;
@@ -765,10 +796,13 @@ async function loadDiff() {
     renderStats(prepared.files);
     setFileTreeFiles(prepared.files);
   } catch (error) {
+    if (controller.signal.aborted || generation !== loadGeneration) return;
     status.hidden = true;
     document.getElementById('error-message').textContent =
       error instanceof Error ? error.message : String(error);
     errorPanel.hidden = false;
+  } finally {
+    if (loadController === controller) loadController = null;
   }
 }
 
