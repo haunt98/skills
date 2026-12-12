@@ -33,8 +33,22 @@ registerCustomTheme(
 
 let viewer = null;
 let items = [];
+let emptyNote = null;
 const pathToId = new Map();
 const collapseButtons = new Map();
+
+function getEmptyNote() {
+  if (emptyNote == null) {
+    emptyNote = document.createElement('div');
+    emptyNote.className = 'binary-note';
+    emptyNote.textContent = 'No changes.';
+  }
+  return emptyNote;
+}
+
+function syncEmptyNote() {
+  if (emptyNote != null) emptyNote.hidden = items.length !== 0;
+}
 
 function renderHeaderPrefix(fileDiff) {
   const id = pathToId.get(fileDiff.name);
@@ -46,6 +60,7 @@ function renderHeaderPrefix(fileDiff) {
     button.className = 'diff-collapse';
     button.style.border = '0';
     button.style.padding = '0';
+    button.innerHTML = icon('chevronRight');
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -58,7 +73,6 @@ function renderHeaderPrefix(fileDiff) {
   button.setAttribute('aria-expanded', String(!collapsed));
   button.setAttribute('aria-label', label);
   button.title = label;
-  button.innerHTML = icon('chevronRight');
   return button;
 }
 
@@ -90,10 +104,8 @@ export function initCodeView(root, display = {}) {
     unsafeCSS: UNSAFE_CSS,
     renderHeaderPrefix,
     renderCodeViewFooter() {
-      if (items.length !== 0) return undefined;
-      const note = document.createElement('div');
-      note.className = 'binary-note';
-      note.textContent = 'No changes.';
+      const note = getEmptyNote();
+      note.hidden = items.length !== 0;
       return note;
     },
   });
@@ -139,9 +151,10 @@ export function prepareDiff(text) {
 }
 
 export function setCodeViewDiff(root, prepared, display) {
-  initCodeView(root, display);
   items = prepared.items;
+  initCodeView(root, display);
   viewer.setItems(items);
+  syncEmptyNote();
 }
 
 export function setCodeViewDisplay(display) {

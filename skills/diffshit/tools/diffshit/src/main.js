@@ -11,7 +11,11 @@ import { icon, hydrateIcons } from './icons.mjs';
 
 const page = document.querySelector('script[data-page]')?.dataset.page;
 
-subscribe(() => { syncCodeViewTheme(); });
+let themeControlsSync = null;
+subscribe(() => {
+  syncCodeViewTheme();
+  themeControlsSync?.();
+});
 applyTheme();
 
 function stored(key) {
@@ -512,9 +516,9 @@ function initViewerChrome() {
 
   document.getElementById('stats-toggle').addEventListener('click', toggleStats);
 
-  applyDisplayOption('opt-backgrounds', 'diffshit-backgrounds', true, 'no-backgrounds', true);
-  applyDisplayOption('opt-line-numbers', 'diffshit-line-numbers', true, 'no-line-numbers', true);
-  applyDisplayOption('opt-word-wrap', 'diffshit-word-wrap', true, 'word-wrap');
+  applyDisplayOption('opt-backgrounds', 'diffshit-backgrounds', true);
+  applyDisplayOption('opt-line-numbers', 'diffshit-line-numbers', true);
+  applyDisplayOption('opt-word-wrap', 'diffshit-word-wrap', true);
   document.querySelectorAll('#indicator-style button').forEach((button) => {
     button.addEventListener('click', () => {
       save('diffshit-indicator', button.dataset.indicator);
@@ -595,44 +599,21 @@ function initViewerChrome() {
     if (Array.isArray(data?.families)) populateFontFamilies(data.families);
   }).catch(() => {});
 
+  themeControlsSync = syncThemeControls;
   syncThemeControls();
-  subscribe(syncThemeControls);
-
-  function mixHex(first, second, weight) {
-    const parse = (value) => {
-      const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
-      if (match == null) return null;
-      const number = Number.parseInt(match[1], 16);
-      return [(number >> 16) & 255, (number >> 8) & 255, number & 255];
-    };
-    const a = parse(first);
-    const b = parse(second);
-    if (a == null || b == null) return null;
-    return `#${a.map((value, index) => Math.round(value * (1 - weight) + b[index] * weight).toString(16).padStart(2, '0')).join('')}`;
-  }
 
   function refreshScrollbars() {
     const root = getComputedStyle(document.documentElement);
-    const background = root.getPropertyValue('--color-background');
-    const foreground = root.getPropertyValue('--color-foreground');
-    const track = background.trim();
-    const thumb = track === '' ? null : mixHex(track, foreground, 0.3);
-    if (thumb == null) return;
+    const background = root.getPropertyValue('--color-background').trim();
+    const foreground = root.getPropertyValue('--color-foreground').trim();
+    if (background === '' || foreground === '') return;
     const style = document.documentElement.style;
-    style.setProperty('--diffshit-scrollbar-thumb', thumb);
-    style.setProperty('--diffshit-scrollbar-track', track);
-    for (const id of ['file-tree', 'diff-pane']) {
-      const element = document.getElementById(id);
-      if (element == null) continue;
-      const top = element.scrollTop;
-      element.style.overflow = 'hidden';
-      void element.offsetWidth;
-      element.style.overflow = 'auto';
-      element.scrollTop = top;
-    }
+    style.setProperty('--diffshit-scrollbar-track', background);
+    style.setProperty('--diffshit-scrollbar-thumb', `color-mix(in srgb, ${foreground} 30%, ${background})`);
   }
 
   function syncThemeControls() {
+    syncCodeViewTheme();
     const state = getThemeState();
     document.querySelectorAll('#color-mode button').forEach((button) => {
       button.classList.toggle('active', button.dataset.mode === state.mode);
@@ -733,15 +714,12 @@ function codeViewDisplay() {
   };
 }
 
-function applyDisplayOption(id, key, defaultValue, className, invert = false) {
+function applyDisplayOption(id, key, defaultValue) {
   const input = document.getElementById(id);
   const saved = stored(key);
-  const enabled = saved == null ? defaultValue : saved === 'true';
-  input.checked = enabled;
-  document.body.classList.toggle(className, invert ? !enabled : enabled);
+  input.checked = saved == null ? defaultValue : saved === 'true';
   input.addEventListener('change', () => {
     save(key, String(input.checked));
-    document.body.classList.toggle(className, invert ? !input.checked : input.checked);
     setCodeViewDisplay(codeViewDisplay());
   });
 }
@@ -749,8 +727,6 @@ function applyDisplayOption(id, key, defaultValue, className, invert = false) {
 function applyIndicator() {
   const saved = stored('diffshit-indicator');
   const value = ['bars', 'classic', 'none'].includes(saved) ? saved : 'bars';
-  document.body.classList.remove('indicator-bars', 'indicator-classic', 'indicator-none');
-  document.body.classList.add(`indicator-${value}`);
   document.querySelectorAll('#indicator-style button').forEach((button) => {
     button.classList.toggle('active', button.dataset.indicator === value);
   });

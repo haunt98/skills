@@ -822,28 +822,6 @@ body.resizing-tree .diff-pane { pointer-events: none; }
    --diffs-token-* palette, which is emitted as light-dark() values. */
 .line-code { color: var(--diffs-token-foreground, var(--text)); }
 
-/* display settings */
-body.no-line-numbers .line-no, body.no-line-numbers .line-marker { display: none; }
-body.no-line-numbers .line-code { padding-left: 12px; }
-body.no-backgrounds .code-row.line-added, body.no-backgrounds .code-row.line-deleted,
-body.no-backgrounds .split-side.line-added, body.no-backgrounds .split-side.line-deleted { background: none; }
-body.word-wrap .line-code { white-space: pre-wrap; overflow-wrap: anywhere; }
-body.word-wrap .code-row { min-height: 19px; height: auto; }
-body.indicator-bars .line-marker, body.indicator-none .line-marker { display: none; }
-body.indicator-bars .code-row.line-added, body.indicator-bars .split-side.line-added,
-body.indicator-bars .code-row.line-deleted, body.indicator-bars .split-side.line-deleted { position: relative; }
-body.indicator-bars .code-row.line-added::before, body.indicator-bars .split-side.line-added::before,
-body.indicator-bars .code-row.line-deleted::before, body.indicator-bars .split-side.line-deleted::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-}
-body.indicator-bars .line-added::before { background: var(--added-text); }
-body.indicator-bars .line-deleted::before { background: var(--deleted-text); }
-
 @media (max-width: 820px) {
   .title-secondary { display: none; }
   .sidebar { flex-basis: var(--tree-width, 220px); }

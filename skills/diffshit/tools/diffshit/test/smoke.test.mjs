@@ -38,10 +38,11 @@ window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {
 window.HTMLElement.prototype.getBoundingClientRect = function () {
   return { x: 0, y: 0, top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON() {} };
 };
+let currentPatch = patch;
 window.fetch = async (url) => ({
   ok: true,
   status: 200,
-  text: async () => patch,
+  text: async () => currentPatch,
   json: async () => (String(url).includes('/api/fonts')
     ? { ok: true, families: ['JetBrains Mono', 'Menlo'] }
     : {}),
@@ -65,10 +66,11 @@ document.querySelector('#color-mode button[data-mode="light"]').click();
 
 const wordWrap = document.getElementById('opt-word-wrap');
 assert.equal(wordWrap.checked, true);
-assert.ok(document.body.classList.contains('word-wrap'));
 wordWrap.checked = false;
 wordWrap.dispatchEvent(new window.Event('change'));
-assert.ok(!document.body.classList.contains('word-wrap'));
+assert.equal(window.localStorage.getItem('diffshit-word-wrap'), 'false');
+wordWrap.checked = true;
+wordWrap.dispatchEvent(new window.Event('change'));
 
 const treeHost = document.getElementById('file-tree');
 const treeContainer = treeHost.querySelector('file-tree-container');
@@ -189,4 +191,15 @@ assert.ok(document.getElementById('diffshit-token-vars')?.textContent.includes('
 assert.ok(document.documentElement.dataset.theme.length > 0);
 assert.ok(document.documentElement.style.colorScheme === 'light');
 assert.equal(document.getElementById('error-panel').hidden, true);
+
+currentPatch = '';
+document.getElementById('retry-button').click();
+await new Promise((resolve) => setTimeout(resolve, 100));
+const emptyNote = document.querySelector('#diff-content .binary-note');
+assert.ok(emptyNote != null && !emptyNote.hidden);
+currentPatch = patch;
+document.getElementById('retry-button').click();
+await new Promise((resolve) => setTimeout(resolve, 100));
+assert.equal(emptyNote.hidden, true);
+assert.equal(document.getElementById('stat-files').textContent, '1');
 dom.window.close();
