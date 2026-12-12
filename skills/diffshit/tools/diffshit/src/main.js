@@ -8,6 +8,7 @@ import {
 } from './codeview.mjs';
 import { setFileTreeFiles, setFileTreeFont, setFileTreeSearch } from './filetree.mjs';
 import { icon, hydrateIcons } from './icons.mjs';
+import { loadHighlights } from './highlights.mjs';
 
 const page = document.querySelector('script[data-page]')?.dataset.page;
 
@@ -777,6 +778,7 @@ async function loadDiff() {
   status.querySelector('#status-text').textContent = 'Fetching diff from git…';
   content.hidden = true;
   errorPanel.hidden = true;
+  const highlightsReady = loadHighlights().catch(() => undefined);
 
   try {
     const params = new URLSearchParams(query);
@@ -790,6 +792,8 @@ async function loadDiff() {
       throw new Error(`Diff is too large to display (over ${MAX_DIFF_CHARS / (1024 * 1024)} MB)`);
     }
     const prepared = prepareDiff(text);
+    await highlightsReady;
+    if (controller.signal.aborted || generation !== loadGeneration) return;
     status.hidden = true;
     content.hidden = false;
     setCodeViewDiff(content, prepared, codeViewDisplay());

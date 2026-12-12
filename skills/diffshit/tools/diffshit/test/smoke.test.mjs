@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(root, 'public/view.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const highlightsWasm = fs.readFileSync(path.join(root, 'public', 'highlights.wasm'));
 
 const patch = [
   'diff --git a/options.go b/options.go',
@@ -39,14 +40,29 @@ window.HTMLElement.prototype.getBoundingClientRect = function () {
   return { x: 0, y: 0, top: 0, left: 0, right: 800, bottom: 600, width: 800, height: 600, toJSON() {} };
 };
 let currentPatch = patch;
-window.fetch = async (url) => ({
-  ok: true,
-  status: 200,
-  text: async () => currentPatch,
-  json: async () => (String(url).includes('/api/fonts')
-    ? { ok: true, families: ['JetBrains Mono', 'Menlo'] }
-    : {}),
-});
+window.fetch = async (url) => {
+  if (String(url).includes('/highlights.wasm')) {
+    return {
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => highlightsWasm.buffer.slice(
+        highlightsWasm.byteOffset,
+        highlightsWasm.byteOffset + highlightsWasm.byteLength,
+      ),
+    };
+  }
+  return {
+    ok: true,
+    status: 200,
+    text: async () => currentPatch,
+    json: async () => (String(url).includes('/api/fonts')
+      ? { ok: true, families: ['JetBrains Mono', 'Menlo'] }
+      : {}),
+  };
+};
+
+window.localStorage.setItem('diffshub-light-theme', 'github-light');
+window.localStorage.setItem('diffshub-dark-theme', 'github-dark');
 
 const staleBootstrap = window.document.createElement('style');
 staleBootstrap.id = 'diffshub-theme-bootstrap-style';
@@ -110,11 +126,11 @@ themeEntries.children[0].click();
 assert.equal(document.getElementById('theme-main').hidden, true);
 assert.equal(document.getElementById('theme-detail').hidden, false);
 const choices = [...document.getElementById('theme-list').children];
-assert.ok(choices.length > 20);
+assert.equal(choices.length, 6);
 assert.equal(choices[0].dataset.theme, 'pierre-light');
 assert.equal(choices[1].dataset.theme, 'pierre-light-soft');
 assert.ok(choices[1].classList.contains('selected'));
-assert.ok(choices.findIndex((choice) => choice.dataset.theme === 'ayu-light') > 4);
+assert.equal(choices.findIndex((choice) => choice.dataset.theme === 'catppuccin-latte'), 5);
 document.getElementById('theme-back').click();
 assert.equal(document.getElementById('theme-detail').hidden, true);
 

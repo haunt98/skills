@@ -26,6 +26,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
 };
 
@@ -104,6 +105,7 @@ const server = http.createServer(async (request, response) => {
 function isCompressibleType(contentType) {
   return contentType.startsWith('text/') ||
     contentType.startsWith('application/json') ||
+    contentType.startsWith('application/wasm') ||
     contentType.startsWith('image/svg+xml');
 }
 
