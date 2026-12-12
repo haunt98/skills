@@ -45,6 +45,13 @@ window.eval(app);
 await new Promise((resolve) => setTimeout(resolve, 2500));
 
 const document = window.document;
+const wordWrap = document.getElementById('opt-word-wrap');
+assert.equal(wordWrap.checked, true);
+assert.ok(document.body.classList.contains('word-wrap'));
+wordWrap.checked = false;
+wordWrap.dispatchEvent(new window.Event('change'));
+assert.ok(!document.body.classList.contains('word-wrap'));
+
 const themeEntries = document.getElementById('theme-entries');
 assert.equal(themeEntries.children.length, 2);
 assert.match(themeEntries.children[0].textContent, /pierre-light-soft/);

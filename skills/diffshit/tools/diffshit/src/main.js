@@ -575,8 +575,8 @@ function initViewerChrome() {
 
   document.getElementById('stats-toggle').addEventListener('click', toggleStats);
 
-  applyDisplayOption('opt-backgrounds', 'diffshit-backgrounds', true, 'no-backgrounds');
-  applyDisplayOption('opt-line-numbers', 'diffshit-line-numbers', true, 'no-line-numbers');
+  applyDisplayOption('opt-backgrounds', 'diffshit-backgrounds', true, 'no-backgrounds', true);
+  applyDisplayOption('opt-line-numbers', 'diffshit-line-numbers', true, 'no-line-numbers', true);
   applyDisplayOption('opt-word-wrap', 'diffshit-word-wrap', true, 'word-wrap');
   document.querySelectorAll('#indicator-style button').forEach((button) => {
     button.addEventListener('click', () => {
@@ -774,15 +774,15 @@ function initTreeResizer(sidebar, syncToggle) {
   });
 }
 
-function applyDisplayOption(id, key, defaultValue, className) {
+function applyDisplayOption(id, key, defaultValue, className, invert = false) {
   const input = document.getElementById(id);
   const saved = stored(key);
   const enabled = saved == null ? defaultValue : saved === 'true';
   input.checked = enabled;
-  document.body.classList.toggle(className, !enabled);
+  document.body.classList.toggle(className, invert ? !enabled : enabled);
   input.addEventListener('change', () => {
     save(key, String(input.checked));
-    document.body.classList.toggle(className, !input.checked);
+    document.body.classList.toggle(className, invert ? !input.checked : input.checked);
   });
 }
 
