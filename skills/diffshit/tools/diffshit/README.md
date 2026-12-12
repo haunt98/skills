@@ -14,6 +14,10 @@ node server.js
 Open http://127.0.0.1:2803. Node.js and `git` must be on `PATH`. The first run
 needs `npm install` to fetch the Pierre diffs, trees, highlighting, and theming packages;
 `npm start` rebuilds the browser bundle from `src/` before starting the server.
+The build is production-only: it sets `NODE_ENV=production`, strips console and
+debugger statements, generates `src/themes.generated.mjs` from the installed
+Pierre and Catppuccin themes, and copies `highlights.wasm` from the
+`@pierre/highlights` version resolved by `@pierre/diffs`.
 
 The server binds to `127.0.0.1` only. Override with `DIFFSHIT_HOST` and
 `DIFFSHIT_PORT` if needed.
@@ -51,11 +55,11 @@ dragging its right edge (the width is remembered), double-clicking the edge
 resets it to the default width, and hovering a file shows its full path.
 
 Theming and highlighting follow DiffsHub: `@pierre/theming` provides a catalog
-of ten Pierre themes and the bundled Shiki themes (75 total) with an
+of ten Pierre themes and four Catppuccin themes (14 total) with an
 Auto/Light/Dark mode, and `@pierre/highlights` tokenizes Go, Lua, Python, and
 shell files; other files render as plain text. The theme picker also offers a
-local font family and size. Tokenization uses the bundled
-`@pierre/highlights` WASM lexers; browsers without WebAssembly render plain
+local font family and size. Tokenization uses the `@pierre/highlights` WASM
+lexers served as `/highlights.wasm`; browsers without WebAssembly render plain
 text. Token colors come from the selected theme through `--diffs-token-*` CSS
 variables emitted as `light-dark()` values, so switching themes recolors code
 without re-tokenizing. Chrome and diff decoration colors are derived from theme
