@@ -2,8 +2,10 @@ const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const opentype = require('opentype.js');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { pipeline } = require('node:stream');
 const { promisify } = require('node:util');
 
 const execFileAsync = promisify(execFile);
@@ -12,7 +14,10 @@ const HOST = process.env.DIFFSHIT_HOST || '127.0.0.1';
 const PORT = Number(process.env.DIFFSHIT_PORT || 2803);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BUFFER = 64 * 1024 * 1024;
+const MAX_DIFF_BYTES = 32 * 1024 * 1024;
+const MAX_STDERR_BYTES = 64 * 1024;
 const GIT_TIMEOUT_MS = 60_000;
+const COMPRESS_MIN_BYTES = 1024;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -86,18 +91,85 @@ const server = http.createServer(async (request, response) => {
       await handleApi(request, response, url);
       return;
     }
-    serveStatic(url.pathname, response);
+    await serveStatic(url.pathname, request, response);
   } catch (error) {
-    sendText(response, 500, error instanceof Error ? error.message : 'Unknown error');
+    if (!response.headersSent) {
+      sendText(response, 500, error instanceof Error ? error.message : 'Unknown error');
+    } else {
+      response.destroy();
+    }
   }
 });
 
-function serveStatic(pathname, response) {
+function isCompressibleType(contentType) {
+  return contentType.startsWith('text/') ||
+    contentType.startsWith('application/json') ||
+    contentType.startsWith('image/svg+xml');
+}
+
+function negotiateEncoding(acceptEncoding) {
+  if (acceptEncoding == null || acceptEncoding === '') return null;
+  let best = null;
+  let bestQuality = 0;
+  for (const part of String(acceptEncoding).split(',')) {
+    const [rawName, ...params] = part.trim().split(';');
+    const name = rawName.trim().toLowerCase();
+    if (name !== 'br' && name !== 'gzip') continue;
+    let quality = 1;
+    for (const param of params) {
+      const match = param.trim().match(/^q=([0-9.]+)$/i);
+      if (match != null) quality = Number(match[1]);
+    }
+    if (!Number.isFinite(quality) || quality <= 0) continue;
+    if (quality > bestQuality || (quality === bestQuality && name === 'br')) {
+      best = name;
+      bestQuality = quality;
+    }
+  }
+  return best;
+}
+
+function compressionStream(encoding) {
+  if (encoding === 'br') {
+    return zlib.createBrotliCompress({
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+    });
+  }
+  return zlib.createGzip({ level: 6 });
+}
+
+function staticEtag(stats) {
+  return `W/"${stats.size.toString(16)}-${Math.trunc(stats.mtimeMs).toString(16)}"`;
+}
+
+function etagMatches(header, etag) {
+  if (header == null) return false;
+  const expected = etag.replace(/^W\//, '');
+  return header.split(',').some((value) => {
+    const candidate = value.trim();
+    return candidate === '*' || candidate.replace(/^W\//, '') === expected;
+  });
+}
+
+function isNotModified(request, stats, etag) {
+  const ifNoneMatch = request.headers['if-none-match'];
+  if (ifNoneMatch != null) return etagMatches(ifNoneMatch, etag);
+  const ifModifiedSince = request.headers['if-modified-since'];
+  if (ifModifiedSince == null) return false;
+  const since = Date.parse(ifModifiedSince);
+  if (Number.isNaN(since)) return false;
+  return Math.floor(stats.mtimeMs / 1000) * 1000 <= since;
+}
+
+async function serveStatic(pathname, request, response) {
   let relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   if (path.extname(relativePath) === '') {
     const htmlPath = path.join(PUBLIC_DIR, `${relativePath}.html`);
-    if (fs.existsSync(htmlPath) && fs.statSync(htmlPath).isFile()) {
-      relativePath = `${relativePath}.html`;
+    try {
+      const htmlStats = await fs.promises.stat(htmlPath);
+      if (htmlStats.isFile()) relativePath = `${relativePath}.html`;
+    } catch {
+      // Fall through to the original path.
     }
   }
   const filePath = path.resolve(PUBLIC_DIR, relativePath);
@@ -106,16 +178,69 @@ function serveStatic(pathname, response) {
     return;
   }
 
-  fs.stat(filePath, (error, stats) => {
-    if (error != null || !stats.isFile()) {
-      sendText(response, 404, 'Not found');
-      return;
-    }
-    response.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
+  let stats;
+  try {
+    stats = await fs.promises.stat(filePath);
+  } catch {
+    sendText(response, 404, 'Not found');
+    return;
+  }
+  if (!stats.isFile()) {
+    sendText(response, 404, 'Not found');
+    return;
+  }
+
+  const contentType = MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+  const etag = staticEtag(stats);
+  const headers = {
+    'Content-Type': contentType,
+    'Cache-Control': 'no-cache',
+    ETag: etag,
+    'Last-Modified': stats.mtime.toUTCString(),
+  };
+  const compressible = isCompressibleType(contentType);
+  if (compressible) headers.Vary = 'Accept-Encoding';
+
+  const cacheableMethod = request.method === 'GET' || request.method === 'HEAD';
+  if (cacheableMethod && isNotModified(request, stats, etag)) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+
+  const encoding = compressible && stats.size >= COMPRESS_MIN_BYTES
+    ? negotiateEncoding(request.headers['accept-encoding'])
+    : null;
+  if (encoding == null) headers['Content-Length'] = stats.size;
+  else headers['Content-Encoding'] = encoding;
+
+  if (request.method === 'HEAD') {
+    response.writeHead(200, headers);
+    response.end();
+    return;
+  }
+
+  let handle;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+  } catch {
+    sendText(response, 500, 'Could not read file');
+    return;
+  }
+
+  response.writeHead(200, headers);
+  const stream = handle.createReadStream({ autoClose: true });
+  await new Promise((resolve) => {
+    const streams = encoding == null
+      ? [stream, response]
+      : [stream, compressionStream(encoding), response];
+    pipeline(...streams, (error) => {
+      if (error != null) {
+        if (!response.headersSent) sendText(response, 500, 'Could not read file');
+        else response.destroy();
+      }
+      resolve();
     });
-    fs.createReadStream(filePath).pipe(response);
   });
 }
 
@@ -353,20 +478,156 @@ async function handleDiff(response, url) {
       return;
     }
 
-    const args = buildGitDiffArgs(mode, range);
-    const result = await runGit(repo, args);
-    response.writeHead(200, {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-DiffShit-Repo': repo,
-      'X-DiffShit-Range': range,
-      'X-DiffShit-Mode': mode,
-      Vary: 'Accept',
-    });
-    response.end(result.stdout);
+    await streamGitDiff(repo, buildGitDiffArgs(mode, range), response);
   } catch (error) {
-    sendText(response, 400, gitErrorMessage(error));
+    if (!response.headersSent) sendText(response, 400, gitErrorMessage(error));
+    else response.destroy();
   }
+}
+
+function streamGitDiff(repo, args, response) {
+  return new Promise((resolve) => {
+    if (response.destroyed) {
+      resolve();
+      return;
+    }
+    let child;
+    try {
+      child = spawn('git', ['-C', repo, '-c', 'core.fsmonitor=false', ...args], {
+        env: {
+          ...process.env,
+          GIT_PAGER: 'cat',
+          PAGER: 'cat',
+          GIT_OPTIONAL_LOCKS: '0',
+          LC_ALL: 'C',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      sendText(response, 500, error instanceof Error ? error.message : 'Could not run git');
+      resolve();
+      return;
+    }
+
+    let settled = false;
+    let started = false;
+    let bytes = 0;
+    let stderr = '';
+    let timedOut = false;
+    let drainHandler = null;
+    let timeout = null;
+
+    const armTimeout = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        timedOut = true;
+        child.kill('SIGTERM');
+      }, GIT_TIMEOUT_MS);
+    };
+
+    armTimeout();
+
+    const cleanup = () => {
+      clearTimeout(timeout);
+      timeout = null;
+      if (drainHandler != null) {
+        response.off('drain', drainHandler);
+        drainHandler = null;
+      }
+    };
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+
+    const fail = (status, message) => {
+      if (settled) return;
+      if (response.headersSent || response.destroyed) response.destroy();
+      else sendText(response, status, message);
+      finish();
+    };
+
+    const start = () => {
+      if (started) return;
+      started = true;
+      response.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+    };
+
+    const onResponseClose = () => {
+      if (settled) return;
+      child.kill('SIGTERM');
+      finish();
+    };
+
+    const onResponseError = () => {
+      if (settled) return;
+      child.kill('SIGTERM');
+      finish();
+    };
+
+    child.stdout.on('data', (chunk) => {
+      if (settled) return;
+      bytes += chunk.length;
+      if (bytes > MAX_DIFF_BYTES) {
+        child.kill('SIGTERM');
+        fail(413, `Diff exceeds ${MAX_DIFF_BYTES / (1024 * 1024)} MB`);
+        return;
+      }
+      try {
+        if (!started) start();
+        if (!response.write(chunk) && drainHandler == null) {
+          child.stdout.pause();
+          drainHandler = () => {
+            drainHandler = null;
+            if (!settled) child.stdout.resume();
+          };
+          response.once('drain', drainHandler);
+        }
+        armTimeout();
+      } catch (error) {
+        child.kill('SIGTERM');
+        fail(500, error instanceof Error ? error.message : 'Could not write diff');
+      }
+    });
+    child.stdout.on('error', (error) => {
+      fail(500, error instanceof Error ? error.message : 'Could not read git output');
+    });
+    child.stderr.on('data', (chunk) => {
+      if (stderr.length >= MAX_STDERR_BYTES) return;
+      stderr += chunk.toString('utf8').slice(0, MAX_STDERR_BYTES - stderr.length);
+    });
+    child.stderr.on('error', () => undefined);
+    child.on('error', (error) => {
+      fail(500, error instanceof Error ? error.message : 'Could not run git');
+    });
+    child.on('close', (code, signal) => {
+      if (settled) return;
+      if (timedOut) {
+        fail(400, `Git timed out after ${GIT_TIMEOUT_MS / 1000}s`);
+        return;
+      }
+      if (code === 0) {
+        try {
+          if (!started) start();
+          response.end();
+        } catch (error) {
+          response.destroy();
+        }
+        finish();
+        return;
+      }
+      const message = stderr.trim().split('\n')[0] || `Git exited with ${signal ?? code}`;
+      fail(400, message);
+    });
+    response.once('close', onResponseClose);
+    response.once('error', onResponseError);
+  });
 }
 
 function validateRepoInput(repo) {
@@ -461,6 +722,7 @@ function gitErrorMessage(error) {
 }
 
 function sendText(response, status, body) {
+  if (response.destroyed || response.writableEnded) return;
   response.writeHead(status, {
     'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -469,6 +731,7 @@ function sendText(response, status, body) {
 }
 
 function sendJson(response, status, body) {
+  if (response.destroyed || response.writableEnded) return;
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
