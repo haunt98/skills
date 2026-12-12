@@ -54,12 +54,13 @@ Theming and highlighting follow DiffsHub: `@pierre/theming` provides a catalog
 of ten Pierre themes and the bundled Shiki themes (75 total) with an
 Auto/Light/Dark mode, and `@pierre/highlights` tokenizes Go, Lua, Python, and
 shell files; other files render as plain text. The theme picker also offers a
-local font family and size. Tokenization runs in a worker (with a synchronous
-fallback). Token
-colors come from the selected theme through `--diffs-token-*` CSS variables
-emitted as `light-dark()` values, so switching themes recolors code without
-re-tokenizing. Chrome and diff decoration colors are derived from theme colors,
-and a cached pre-hydration bootstrap prevents a flash of the wrong theme.
+local font family and size. Tokenization uses the bundled
+`@pierre/highlights` WASM lexers; browsers without WebAssembly render plain
+text. Token colors come from the selected theme through `--diffs-token-*` CSS
+variables emitted as `light-dark()` values, so switching themes recolors code
+without re-tokenizing. Chrome and diff decoration colors are derived from theme
+colors, and a cached pre-hydration bootstrap prevents a flash of the wrong
+theme.
 
 ## API
 
@@ -73,8 +74,10 @@ and a cached pre-hydration bootstrap prevents a flash of the wrong theme.
 - `GET /api/diff?repo=<path>&range=<range>&mode=<mode>` — returns a unified
   diff as `text/plain`.
 
-Git is invoked with `execFile` (no shell), refs starting with `-` are rejected,
-and paths are validated before use. Diffs are capped at a 64 MB git buffer.
+Git is invoked without a shell (`execFile`/`spawn`), refs starting with `-` are
+rejected, and paths are validated before use. Diff output is streamed and
+capped at 32 MB. Static assets are revalidated with `ETag`/`Last-Modified` and
+compressed with Brotli or Gzip when the browser accepts it.
 
 ## Tests
 
@@ -82,5 +85,5 @@ and paths are validated before use. Diffs are capped at a 64 MB git buffer.
 npm test
 ```
 
-The test covers theme tokens, the viewer shell, and the HTTP endpoints. Diff
-parsing and syntax highlighting are provided by `@pierre/diffs`.
+The test covers theme tokens and the viewer shell. Diff parsing and syntax
+highlighting are provided by `@pierre/diffs`.
